@@ -89,6 +89,32 @@ function semesterPill(semester?: string | null) {
     return { pill: "bg-slate-100 text-slate-600", dot: "bg-slate-400" };
 }
 
+// ── BackButton ────────────────────────────────────────────────────
+//
+// Goes to the previous page. If there is none (page opened directly, from a
+// bookmark or a fresh tab), it goes to `fallback` instead of leaving the app.
+
+function BackButton({ fallback = "/" }: { fallback?: string }) {
+    const navigate = useNavigate();
+
+    const goBack = () => {
+        // React Router stores the history index in window.history.state.idx
+        const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+        if (idx > 0) navigate(-1);
+        else navigate(fallback, { replace: true });
+    };
+
+    return (
+        <button
+            type="button"
+            onClick={goBack}
+            className="group inline-flex h-9 items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white pl-2.5 pr-3.5 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+        >
+            <ArrowLeft size={14} className="transition group-hover:-translate-x-0.5" /> Back
+        </button>
+    );
+}
+
 // ── StatChip ──────────────────────────────────────────────────────
 
 function StatChip({
@@ -295,7 +321,6 @@ export default function SchoolYearDetailsPage({
     const params = useParams<{ id: string }>();
     const id = schoolYearId ?? params.id;
     const isCurrent = !id;
-    const navigate = useNavigate();
 
     const { token } = useAuth();
 
@@ -379,11 +404,18 @@ export default function SchoolYearDetailsPage({
         [schoolYear]
     );
 
+    // Where Back goes when there's no previous page: the school year list for
+    // the super admin, the dashboard for everyone else.
+    const backFallback = isCurrent ? "/" : "/school-years";
+
     if (isLoading) {
         return (
-            <div className="flex h-60 items-center justify-center">
-                <Loader2 className="animate-spin text-[var(--color-accent)]" size={28} />
-            </div>
+            <section className="space-y-6">
+                <BackButton fallback={backFallback} />
+                <div className="flex h-60 items-center justify-center">
+                    <Loader2 className="animate-spin text-[var(--color-accent)]" size={28} />
+                </div>
+            </section>
         );
     }
 
@@ -391,45 +423,42 @@ export default function SchoolYearDetailsPage({
         // Current mode: an error (404) means no school year is marked active.
         if (isCurrent) {
             return (
-                <motion.section
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                    className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--color-line)] py-24 text-center"
-                >
-                    <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                        <CalendarDays size={24} />
-                    </div>
-                    <h2 className="mt-5 text-lg font-semibold text-[var(--color-ink)]">
-                        No Current School Year
-                    </h2>
-                    <p className="mt-2 max-w-sm text-sm text-[var(--color-muted)]">
-                        The Super Admin has not set an active school year yet. Once they
-                        do, it will show up here.
-                    </p>
-                </motion.section>
+                <section className="space-y-6">
+                    <BackButton fallback={backFallback} />
+                    <motion.div
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                        className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--color-line)] py-24 text-center"
+                    >
+                        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                            <CalendarDays size={24} />
+                        </div>
+                        <h2 className="mt-5 text-lg font-semibold text-[var(--color-ink)]">
+                            No Current School Year
+                        </h2>
+                        <p className="mt-2 max-w-sm text-sm text-[var(--color-muted)]">
+                            The Super Admin has not set an active school year yet. Once they
+                            do, it will show up here.
+                        </p>
+                    </motion.div>
+                </section>
             );
         }
 
         return (
-            <div className="mt-10 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-                Failed to load school year details.
-            </div>
+            <section className="space-y-6">
+                <BackButton fallback={backFallback} />
+                <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+                    Failed to load school year details.
+                </div>
+            </section>
         );
     }
 
     return (
         <section className="space-y-6">
-            {/* Back (only when opened from the school year list) */}
-            {!isCurrent && (
-                <button
-                    type="button"
-                    onClick={() => navigate(-1)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:bg-slate-50"
-                >
-                    <ArrowLeft size={14} /> Back
-                </button>
-            )}
+            <BackButton fallback={backFallback} />
 
             {/* Header */}
             <motion.div

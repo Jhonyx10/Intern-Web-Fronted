@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { useParams, useNavigate } from "react-router-dom";
-import { Loader2, GraduationCap, User, CalendarDays, BadgeCheck, Plus, Eye, Pencil } from "lucide-react";
+import { Loader2, GraduationCap, User, CalendarDays, BadgeCheck, Plus, Eye, Pencil, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { AddStudentModal } from "@/components/modal/AddStudentModal";
 import { useCreateStudent } from "@/lib/queries/students";
@@ -22,6 +22,31 @@ function formatDate(dateStr: string | null) {
         day: "numeric",
         year: "numeric",
     });
+}
+
+/**
+ * Goes to the previous page. If there is none (opened directly, refreshed in a
+ * new tab, or from a bookmark), it goes to `fallback` instead of leaving the app.
+ */
+function BackButton({ fallback = "/" }: { fallback?: string }) {
+    const navigate = useNavigate();
+
+    const goBack = () => {
+        // React Router stores the history index in window.history.state.idx
+        const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+        if (idx > 0) navigate(-1);
+        else navigate(fallback, { replace: true });
+    };
+
+    return (
+        <button
+            type="button"
+            onClick={goBack}
+            className="group inline-flex h-9 items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white pl-2.5 pr-3.5 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+        >
+            <ArrowLeft size={14} className="transition group-hover:-translate-x-0.5" /> Back
+        </button>
+    );
 }
 
 export default function SectionDetailsPage() {
@@ -97,17 +122,23 @@ export default function SectionDetailsPage() {
 
     if (isLoading) {
         return (
-            <div className="flex h-screen items-center justify-center">
-                <Loader2 className="animate-spin text-[var(--color-accent)]" size={24} />
-            </div>
+            <section className="space-y-6 pb-10">
+                <BackButton />
+                <div className="flex h-60 items-center justify-center">
+                    <Loader2 className="animate-spin text-[var(--color-accent)]" size={24} />
+                </div>
+            </section>
         );
     }
 
     if (isError || !section) {
         return (
-            <div className="flex h-screen items-center justify-center">
-                <p className="text-red-500">Failed to load section details</p>
-            </div>
+            <section className="space-y-6 pb-10">
+                <BackButton />
+                <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+                    Failed to load section details.
+                </div>
+            </section>
         );
     }
 
@@ -126,6 +157,31 @@ export default function SectionDetailsPage() {
 
     return (
         <section className="pb-10">
+            {/* Back: to wherever the user came from, or the section's school year if opened directly */}
+            <div className="mb-5 w-full flex justify-between items-center">
+                <BackButton fallback={section.school_year_id ? `/school-years/${section.school_year_id}` : "/"} />
+                <div className="flex items-center gap-2">
+                    {canEdit && section.is_active && (
+                        <button
+                            type="button"
+                            onClick={() => setIsEditOpen(true)}
+                            className="inline-flex w-fit items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-accent)] shadow-sm transition hover:bg-[var(--color-accent-soft)]"
+                        >
+                            <Pencil size={15} /> Edit Section
+                        </button>
+                    )}
+                    {canAddStudent && (
+                        <button
+                            type="button"
+                            onClick={() => setIsModalOpen(true)}
+                            className="inline-flex w-fit items-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[var(--color-accent-hover)]"
+                        >
+                            <Plus size={15} className="text-white" /> Add Student
+                        </button>
+                    )}
+                </div>
+            </div>
+
             {/* Header */}
             <motion.div
                 initial={{ opacity: 0, y: -8 }}
@@ -160,27 +216,6 @@ export default function SectionDetailsPage() {
                     <p className="mt-1 text-sm text-[var(--color-muted)]">
                         {section.students.length} student{section.students.length === 1 ? "" : "s"} in this section
                     </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    {canEdit && section.is_active && (
-                        <button
-                            type="button"
-                            onClick={() => setIsEditOpen(true)}
-                            className="inline-flex w-fit items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--color-accent)] shadow-sm transition hover:bg-[var(--color-accent-soft)]"
-                        >
-                            <Pencil size={15} /> Edit Section
-                        </button>
-                    )}
-                    {canAddStudent && (
-                        <button
-                            type="button"
-                            onClick={() => setIsModalOpen(true)}
-                            className="inline-flex w-fit items-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[var(--color-accent-hover)]"
-                        >
-                            <Plus size={15} className="text-white" /> Add Student
-                        </button>
-                    )}
                 </div>
             </motion.div>
 

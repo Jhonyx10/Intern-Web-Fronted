@@ -6,11 +6,14 @@ import {
   X,
   Sun,
   Sunset,
-  ShieldCheck,
   ImageOff,
   MessageSquare,
-  UserCheck,
   Coffee,
+  ScanFace,
+  ChevronRight,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldX,
 } from "lucide-react";
 import {
   useTimeLogDetails,
@@ -81,12 +84,12 @@ function humanize(value: string | null | undefined) {
 
 // face_match_score is a distance expressed as a fraction (e.g. "0.20"):
 // the LOWER the number, the closer the match.
-function describeMatchScore(raw: string | null): {
+function describeMatchScore(raw: string | number | null | undefined): {
   percent: number;
   label: string;
   tone: "good" | "ok" | "poor";
 } | null {
-  if (raw === null) return null;
+  if (raw === null || raw === undefined) return null;
   const value = Number(raw);
   if (Number.isNaN(value)) return null;
 
@@ -97,10 +100,10 @@ function describeMatchScore(raw: string | null): {
   return { percent, label: "Weak match", tone: "poor" };
 }
 
-const matchToneClasses: Record<"good" | "ok" | "poor", string> = {
-  good: "bg-emerald-100 text-emerald-700",
-  ok: "bg-amber-100 text-amber-700",
-  poor: "bg-rose-100 text-rose-700",
+const matchToneText: Record<"good" | "ok" | "poor", string> = {
+  good: "text-emerald-700",
+  ok: "text-amber-700",
+  poor: "text-rose-700",
 };
 
 // The task note is stored as one string like
@@ -156,8 +159,8 @@ function PhotoStatus({ status }: { status: TimeLogTaskPhoto["status"] }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium shadow-sm ${isSubmitted
-          ? "bg-emerald-100 text-emerald-700"
-          : "bg-white/90 text-slate-600"
+        ? "bg-emerald-100 text-emerald-700"
+        : "bg-white/90 text-slate-600"
         }`}
     >
       {isSubmitted ? "Submitted" : "Draft"}
@@ -234,7 +237,7 @@ function DayTimeline({
             key={s.key}
             title={`${s.label} · ${formatDuration(s.minutes)}`}
             style={{ flexGrow: s.minutes, flexBasis: 0 }}
-            className={`rounded-full ${s.className}`}
+            className={`min-w-[6px] rounded-full ${s.className}`}
           />
         ))}
       </div>
@@ -246,6 +249,164 @@ function DayTimeline({
           </span>
         ) : null}
         <span>{formatTime(end)}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── Face check panel ───────────── */
+
+type FaceStatus = "pending" | "verified" | "rejected";
+
+function normalizeFaceStatus(raw: unknown): FaceStatus {
+  const v = String(raw ?? "").toLowerCase();
+  if (v === "verified" || v === "confirmed") return "verified";
+  if (v === "rejected" || v === "flagged") return "rejected";
+  return "pending";
+}
+
+const FACE_TONE: Record<
+  FaceStatus,
+  {
+    title: string;
+    hint: string;
+    panel: string;
+    iconWrap: string;
+    icon: React.ReactNode;
+    pill: string;
+    pillLabel: string;
+  }
+> = {
+  pending: {
+    title: "Face check needs your review",
+    hint: "Compare the punch photos with the enrolled face.",
+    panel: "bg-amber-50/70 border-amber-200/70",
+    iconWrap: "bg-amber-100 text-amber-700",
+    icon: <ShieldAlert size={17} />,
+    pill: "bg-amber-100 text-amber-800",
+    pillLabel: "Not reviewed",
+  },
+  verified: {
+    title: "Face confirmed",
+    hint: "A coordinator confirmed this is the student.",
+    panel: "bg-emerald-50/70 border-emerald-200/70",
+    iconWrap: "bg-emerald-100 text-emerald-700",
+    icon: <ShieldCheck size={17} />,
+    pill: "bg-emerald-100 text-emerald-800",
+    pillLabel: "Confirmed",
+  },
+  rejected: {
+    title: "Flagged — not the student",
+    hint: "A punch photo didn't match the enrolled face.",
+    panel: "bg-rose-50/70 border-rose-200/70",
+    iconWrap: "bg-rose-100 text-rose-700",
+    icon: <ShieldX size={17} />,
+    pill: "bg-rose-100 text-rose-800",
+    pillLabel: "Flagged",
+  },
+};
+
+function MatchMeter({ raw }: { raw: string | number | null | undefined }) {
+  const match = describeMatchScore(raw);
+  if (!match) {
+    return <p className="text-xs text-[var(--color-muted)]">No match score recorded</p>;
+  }
+  const SCALE = 60;
+  const pos = (Math.min(match.percent, SCALE) / SCALE) * 100;
+
+  return (
+    <div className="w-full max-w-[220px]" title="Face distance — lower means a closer match">
+      <div className="mb-1 flex items-baseline justify-between gap-3 text-xs">
+        <span className={`font-semibold ${matchToneText[match.tone]}`}>{match.label}</span>
+        <span className="tabular-nums text-[var(--color-muted)]">{match.percent}% distance</span>
+      </div>
+      <div className="relative h-1.5">
+        <div className="flex h-full overflow-hidden rounded-full">
+          <div className="bg-emerald-300" style={{ width: `${(15 / SCALE) * 100}%` }} />
+          <div className="bg-amber-300" style={{ width: `${(20 / SCALE) * 100}%` }} />
+          <div className="flex-1 bg-rose-300" />
+        </div>
+        <div
+          className="absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-ink)] ring-2 ring-white"
+          style={{ left: `${pos}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function FaceCheckPanel({
+  status,
+  method,
+  matchScore,
+  canReview,
+  onReview,
+}: {
+  status: FaceStatus;
+  method: string | null | undefined;
+  matchScore: string | number | null | undefined;
+  canReview: boolean;
+  onReview: () => void;
+}) {
+  const tone = FACE_TONE[status];
+  const needsReview = status === "pending";
+
+  return (
+    <div className={`border-t px-5 py-4 ${tone.panel}`}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone.iconWrap}`}>
+            {tone.icon}
+          </span>
+          <div className="min-w-0 space-y-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-[var(--color-ink)]">{tone.title}</p>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone.pill}`}>
+                  {tone.pillLabel}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+                {tone.hint}
+                {method && (
+                  <>
+                    {" "}
+                    <span className="whitespace-nowrap">· {humanize(method)}</span>
+                  </>
+                )}
+              </p>
+            </div>
+            <MatchMeter raw={matchScore} />
+          </div>
+        </div>
+
+        {canReview &&
+          (needsReview ? (
+            <button
+              type="button"
+              onClick={onReview}
+              className="group relative inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-accent)] pl-3.5 pr-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-[var(--color-accent-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 active:translate-y-0"
+            >
+              {/* attention dot */}
+              <span className="absolute -right-1 -top-1 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-500 ring-2 ring-white" />
+              </span>
+              <ScanFace size={16} />
+              Review face photos
+              <ChevronRight size={15} className="transition group-hover:translate-x-0.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onReview}
+              className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--color-line)] bg-white px-3.5 text-sm font-semibold text-[var(--color-ink)] shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+            >
+              <ScanFace size={16} className="text-[var(--color-muted)]" />
+              View face photos
+              <ChevronRight size={15} className="text-[var(--color-muted)] transition group-hover:translate-x-0.5" />
+            </button>
+          ))}
       </div>
     </div>
   );
@@ -414,7 +575,7 @@ export const TimeLogDetails = ({
     });
   }
 
-  const match = describeMatchScore(data?.face_match_score ?? null);
+  const faceStatus = normalizeFaceStatus((data as any)?.face_review_status);
 
   return (
     <>
@@ -497,7 +658,7 @@ export const TimeLogDetails = ({
 
                 {data && !isLoading && !isError && (
                   <div className="space-y-4 px-6 py-5">
-                    {/* Day overview + verification */}
+                    {/* Day overview + face check */}
                     <div className="overflow-hidden rounded-lg border border-[var(--color-line)] bg-white/70">
                       <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:gap-6">
                         <div className="shrink-0">
@@ -521,40 +682,13 @@ export const TimeLogDetails = ({
                         />
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-line)] bg-slate-50/60 px-5 py-3">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <ShieldCheck
-                            size={16}
-                            className="shrink-0 text-[var(--color-muted)]"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-[var(--color-ink)]">
-                              {humanize(data.verification_method)}
-                            </p>
-                            {match && (
-                              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-muted)]">
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${matchToneClasses[match.tone]}`}
-                                >
-                                  {match.label}
-                                </span>
-                                <span title="Lower distance means a closer match">
-                                  {match.percent}% distance
-                                </span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        {canReviewFace && (
-                          <button
-                            type="button"
-                            onClick={() => setFaceOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] transition hover:border-slate-300 hover:bg-slate-50"
-                          >
-                            <UserCheck size={13} /> Review face photos
-                          </button>
-                        )}
-                      </div>
+                      <FaceCheckPanel
+                        status={faceStatus}
+                        method={data.verification_method}
+                        matchScore={data.face_match_score}
+                        canReview={canReviewFace}
+                        onReview={() => setFaceOpen(true)}
+                      />
                     </div>
 
                     {/* Reason the intern gave for a missed time out */}

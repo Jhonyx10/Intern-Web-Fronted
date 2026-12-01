@@ -570,10 +570,17 @@ export type DtrTemplateCompany = {
     /** "HH:mm" or "HH:mm:ss" from the company schedule */
     scheduleIn?: string | null;
     scheduleOut?: string | null;
+    scheduleStart?: string | null;
 };
 
 const templateFileBase = (company: DtrTemplateCompany) =>
     `${company.name.trim().replace(/[^\w-]+/g, "_") || "Company"}_DTR_Template`;
+
+function periodFromDate(d?: string | null): string {
+    const m = d?.match(/^(\d{4})-(\d{2})/);
+    const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+    return month ? `${month} ${m![1]}` : "";
+}
 
 /** Blank Form 48 PDF, built (not saved) so it can be previewed first. */
 export const buildBlankDTRTemplatePDF = (
@@ -627,7 +634,7 @@ export const exportBlankDTRTemplateCSV = (company: DtrTemplateCompany) => {
         ["Student Number", ""],
         ["Company", company.name],
         ["Scheduled Time", schedule],
-        ["Period", ""], // month and year, e.g. November 2026
+        ["Period", periodFromDate(company.scheduleStart)],
         [],
         // The importer reads past these lines. Don't start one with "Student Number:", "Company:" or
         // "Period:", or it will be read as the actual value.

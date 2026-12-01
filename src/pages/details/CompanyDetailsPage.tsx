@@ -41,6 +41,10 @@ import {
     Coffee,
     FileText,
     FileSpreadsheet,
+    ChevronRight,
+    Loader2,
+    MousePointerClick,
+    Check,
 } from 'lucide-react'
 import AssignStudentModal from '@/components/modal/AssignStudentModal'
 import AddSupervisorModal from '@/components/modal/AddSupervisorModal'
@@ -91,12 +95,12 @@ function Panel({
 
 function StatusPill({ active }: { active?: boolean }) {
     return active ? (
-        <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
-            Active
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-500" /> Active
         </span>
     ) : (
-        <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
-            Inactive
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
+            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" /> Inactive
         </span>
     )
 }
@@ -129,6 +133,16 @@ function InfoRow({ icon, children, sub }: { icon: ReactNode; children: ReactNode
 
 const smallBtn =
     'inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-white px-2.5 text-xs font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]'
+
+const primaryBtn =
+    'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-accent)] px-4 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-[var(--color-accent-hover)] hover:shadow-md active:translate-y-0 disabled:translate-y-0 disabled:opacity-50'
+
+const secondaryBtn =
+    'inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--color-line)] bg-white px-4 text-sm font-semibold text-[var(--color-ink)] shadow-sm transition hover:border-slate-300 hover:bg-slate-50'
+
+// Buttons that float on the map
+const mapChip =
+    'inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-white/60 bg-white/95 px-3 text-xs font-semibold text-[var(--color-ink)] shadow-md backdrop-blur transition'
 
 function initials(name: string) {
     return name
@@ -164,6 +178,7 @@ export function CompanyDetailsPage() {
     const { id } = useParams()
     const navigate = useNavigate()
     const mapRef = useRef<MapboxMapHandle>(null)
+    const mapSectionRef = useRef<HTMLDivElement>(null)
     const actionsMenuRef = useRef<HTMLDivElement>(null)
     const { user } = useAuth()
 
@@ -198,6 +213,25 @@ export function CompanyDetailsPage() {
         document.addEventListener('mousedown', handleClickOutside)
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
+
+    // Opening the location editor brings the map into view, wherever Edit was clicked from
+    useEffect(() => {
+        if (!isEditingLocation) return
+        const frame = requestAnimationFrame(() =>
+            mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        )
+        return () => cancelAnimationFrame(frame)
+    }, [isEditingLocation])
+
+    // Esc cancels location editing
+    useEffect(() => {
+        if (!isEditingLocation) return
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !isUpdatingLocation) setIsEditingLocation(false)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [isEditingLocation, isUpdatingLocation])
 
     // Schedule in effect today: the newest one that has started, else the next upcoming one.
     // The API returns schedules newest start date first.
@@ -292,7 +326,13 @@ export function CompanyDetailsPage() {
             : null
 
     if (isLoading) {
-        return <p className="text-sm text-[var(--color-muted)]">Loading company…</p>
+        return (
+            <div className="space-y-4">
+                <div className="h-9 w-24 animate-pulse rounded-xl bg-slate-200" />
+                <div className="h-36 animate-pulse rounded-2xl bg-slate-200/70" />
+                <div className="h-[360px] animate-pulse rounded-2xl bg-slate-200/70" />
+            </div>
+        )
     }
 
     if (error || !company) {
@@ -338,6 +378,7 @@ export function CompanyDetailsPage() {
         name: company.name,
         scheduleIn: currentSchedule?.time_in ?? null,
         scheduleOut: currentSchedule?.time_out ?? null,
+        scheduleStart: currentSchedule?.start_date ?? null,
     }
 
     const startEditingLocation = () => {
@@ -349,6 +390,8 @@ export function CompanyDetailsPage() {
         setLocationAddress(company.address ?? '')
         setLocationError(null)
         setIsEditingLocation(true)
+        // Already editing (e.g. Edit clicked twice): still bring the map back into view
+        mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
 
     const saveLocation = () => {
@@ -382,155 +425,90 @@ export function CompanyDetailsPage() {
     ]
     const activeTab = tabs.some((t) => t.key === tab) ? tab : tabs[0].key
 
-    const stats = [
-        { label: 'Deployed', value: company.students?.length ?? 0, icon: <Users2 size={14} /> },
-        { label: 'Supervisors', value: company.supervisors?.length ?? 0, icon: <User2 size={14} /> },
-        { label: 'Geofences on', value: `${enabledGeofences}/${geofences.length}`, icon: <Shield size={14} /> },
-        { label: 'School years', value: partnerYears, icon: <Handshake size={14} /> },
+    const stats: { label: string; value: ReactNode; icon: ReactNode; wrap: string; onClick?: () => void }[] = [
+        {
+            label: 'Deployed',
+            value: company.students?.length ?? 0,
+            icon: <Users2 size={15} />,
+            wrap: 'bg-indigo-50 text-indigo-600',
+            onClick: company.students ? () => setTab('students') : undefined,
+        },
+        {
+            label: 'Supervisors',
+            value: company.supervisors?.length ?? 0,
+            icon: <User2 size={15} />,
+            wrap: 'bg-violet-50 text-violet-600',
+            onClick: company.supervisors ? () => setTab('supervisors') : undefined,
+        },
+        {
+            label: 'Geofences on',
+            value: `${enabledGeofences}/${geofences.length}`,
+            icon: <Shield size={15} />,
+            wrap: 'bg-emerald-50 text-emerald-600',
+            onClick: () => setTab('geofences'),
+        },
+        {
+            label: 'School years',
+            value: partnerYears,
+            icon: <Handshake size={15} />,
+            wrap: 'bg-amber-50 text-amber-600',
+            onClick: () => setIsHistoryOpen(true),
+        },
     ]
 
     const menuItem =
         'flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--color-ink)] transition hover:bg-slate-50'
 
+    const routeLabel = routeInfo
+        ? `${formatDistance(routeInfo.distanceMeters)} · ${formatDuration(routeInfo.durationSeconds)} drive`
+        : distanceMeters !== null
+            ? `${formatDistance(distanceMeters)} straight line`
+            : null
+
     return (
         <section className="space-y-4 pb-10">
-            <button
-                type="button"
-                onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--color-ink)] transition hover:bg-slate-50"
-            >
-                <ArrowLeft size={14} /> Back
-            </button>
+            {/* ── Breadcrumb ── */}
+            <nav className="flex items-center gap-2 text-sm">
+                <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    aria-label="Back"
+                    className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--color-line)] bg-white text-[var(--color-ink)] transition hover:bg-slate-50"
+                >
+                    <ArrowLeft size={15} />
+                </button>
+                <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    className="font-medium text-[var(--color-muted)] transition hover:text-[var(--color-ink)]"
+                >
+                    Organizations
+                </button>
+                <ChevronRight size={14} className="text-slate-300" />
+                <span className="truncate font-semibold text-[var(--color-ink)]">{company.name}</span>
+            </nav>
 
             <MapTokenWarning />
 
-            {/* ── Map-first hero: the map is the page, the identity card floats on it ── */}
-            <div className="relative overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white">
-                {isEditingLocation ? (
-                    <>
-                        <LocationEditorMap
-                            initialPoint={hasLocation ? { latitude: company.latitude!, longitude: company.longitude! } : null}
-                            initialPolygon={(company.geofence_polygon ?? null) as GeoJSON.Polygon | null}
-                            onChange={setLocationDraft}
-                        />
-                        <div className="flex flex-wrap items-end gap-3 border-t border-[var(--color-line)] px-5 py-3">
-                            <label className="min-w-[240px] flex-1 text-xs font-semibold text-[var(--color-ink)]">
-                                Address
-                                <input
-                                    value={locationAddress}
-                                    onChange={(e) => setLocationAddress(e.target.value)}
-                                    className="mt-1 h-10 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-sm font-normal outline-none transition focus:border-[var(--color-accent)]"
-                                />
-                            </label>
-                            <div className="flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsEditingLocation(false)}
-                                    className="h-10 rounded-xl border border-[var(--color-line)] bg-white px-4 text-sm font-semibold text-[var(--color-ink)] hover:bg-slate-50"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={isUpdatingLocation}
-                                    onClick={saveLocation}
-                                    className="h-10 rounded-xl bg-[var(--color-accent)] px-4 text-sm font-medium text-white transition hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
-                                >
-                                    {isUpdatingLocation ? 'Saving…' : 'Save location'}
-                                </button>
-                            </div>
-                            {locationError && <p className="w-full text-xs font-medium text-red-600">{locationError}</p>}
+            {/* ── Header: identity + actions + stats (no longer floating on the map) ── */}
+            <header className="overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white">
+                <div className="flex flex-col gap-4 p-5 md:flex-row md:items-start">
+                    <div className="flex min-w-0 flex-1 items-start gap-4">
+                        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[var(--color-accent-soft)] text-lg font-bold text-[var(--color-accent)]">
+                            {initials(company.name) || <Building2 size={22} />}
                         </div>
-                    </>
-                ) : (
-                    <>
-                        <div className="relative z-10 border-b border-[var(--color-line)] bg-white p-4 lg:absolute lg:left-3 lg:top-3 lg:w-[400px] lg:rounded-xl lg:border lg:shadow-lg">
-                            <div className="flex items-start gap-3">
-                                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[var(--color-accent-soft)] text-base font-bold text-[var(--color-accent)]">
-                                    {initials(company.name) || <Building2 size={20} />}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <h1 className="text-xl font-semibold tracking-tight text-[var(--color-ink)]">
-                                            {company.name}
-                                        </h1>
-                                        <StatusPill active={isActive} />
-                                    </div>
-                                    {company.address && (
-                                        <p className="mt-1 flex items-start gap-1.5 text-sm text-[var(--color-muted)]">
-                                            <MapPin size={13} className="mt-0.5 shrink-0" /> {company.address}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {showActionsMenu && (
-                                    <div className="relative" ref={actionsMenuRef}>
-                                        <button
-                                            onClick={() => setIsActionsMenuOpen((p) => !p)}
-                                            aria-label="Company actions"
-                                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-ink)] transition hover:bg-slate-50"
-                                        >
-                                            <MoreVertical size={18} />
-                                        </button>
-                                        <AnimatePresence>
-                                            {isActionsMenuOpen && (
-                                                <motion.div
-                                                    initial={{ opacity: 0, scale: 0.95, y: 6 }}
-                                                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                                                    exit={{ opacity: 0, scale: 0.95, y: 6 }}
-                                                    transition={{ duration: 0.15 }}
-                                                    className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[var(--color-line)] bg-white p-2 shadow-lg"
-                                                >
-                                                    {canAddSupervisor && (
-                                                        <button
-                                                            type="button"
-                                                            className={menuItem}
-                                                            onClick={() => {
-                                                                setIsActionsMenuOpen(false)
-                                                                setIsSupervisorModalOpen(true)
-                                                            }}
-                                                        >
-                                                            <User2 size={16} className="text-[var(--color-muted)]" /> Add supervisor
-                                                        </button>
-                                                    )}
-                                                    {canManageSchedule && (
-                                                        <button
-                                                            type="button"
-                                                            className={menuItem}
-                                                            onClick={() => {
-                                                                setIsActionsMenuOpen(false)
-                                                                setIsScheduleModalOpen(true)
-                                                            }}
-                                                        >
-                                                            <Clock size={16} className="text-[var(--color-muted)]" />
-                                                            {currentSchedule ? 'Change schedule' : 'Set schedule'}
-                                                        </button>
-                                                    )}
-                                                    {role === 'super_admin' && (
-                                                        <div className="flex items-center justify-between rounded-lg px-3 py-2.5">
-                                                            <span className="text-sm font-medium text-[var(--color-ink)]">Active status</span>
-                                                            <button
-                                                                type="button"
-                                                                role="switch"
-                                                                aria-checked={isActive}
-                                                                disabled={toggleActive.isPending}
-                                                                onClick={() => toggleActive.mutate(company.id)}
-                                                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${isActive ? 'bg-[var(--color-accent)]' : 'bg-slate-300'}`}
-                                                            >
-                                                                <span
-                                                                    aria-hidden="true"
-                                                                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${isActive ? 'translate-x-4' : 'translate-x-0.5'}`}
-                                                                />
-                                                            </button>
-                                                        </div>
-                                                    )}
-                                                </motion.div>
-                                            )}
-                                        </AnimatePresence>
-                                    </div>
-                                )}
+                        <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-ink)]">{company.name}</h1>
+                                <StatusPill active={isActive} />
                             </div>
-
+                            {company.address ? (
+                                <p className="mt-1 flex items-start gap-1.5 text-sm text-[var(--color-muted)]">
+                                    <MapPin size={14} className="mt-0.5 shrink-0" /> {company.address}
+                                </p>
+                            ) : (
+                                <p className="mt-1 text-sm italic text-[var(--color-muted)]">No address on file</p>
+                            )}
                             {(activeYears.length > 0 || partnerYears > 0) && (
                                 <div className="mt-3 flex flex-wrap gap-2">
                                     {activeYears.length > 0 && (
@@ -546,30 +524,183 @@ export function CompanyDetailsPage() {
                                     )}
                                 </div>
                             )}
+                        </div>
+                    </div>
 
-                            <div className="mt-3 flex flex-wrap gap-2">
-                                {role === 'coordinator' && (
+                    {/* Actions */}
+                    <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:justify-end">
+                        <button type="button" onClick={() => setIsHistoryOpen(true)} className={secondaryBtn}>
+                            <History size={15} className="text-[var(--color-muted)]" /> Deployment history
+                        </button>
+                        {role === 'coordinator' && (
+                            <button type="button" onClick={() => setIsAssignModalOpen(true)} className={primaryBtn}>
+                                <Users2 size={15} /> Assign student
+                            </button>
+                        )}
+
+                        {showActionsMenu && (
+                            <div className="relative" ref={actionsMenuRef}>
+                                <button
+                                    onClick={() => setIsActionsMenuOpen((p) => !p)}
+                                    aria-label="More company actions"
+                                    aria-expanded={isActionsMenuOpen}
+                                    className={`grid h-10 w-10 place-items-center rounded-xl border bg-white text-[var(--color-ink)] shadow-sm transition hover:bg-slate-50 ${isActionsMenuOpen ? 'border-slate-300 bg-slate-50' : 'border-[var(--color-line)]'}`}
+                                >
+                                    <MoreVertical size={17} />
+                                </button>
+                                <AnimatePresence>
+                                    {isActionsMenuOpen && (
+                                        <motion.div
+                                            initial={{ opacity: 0, scale: 0.95, y: 6 }}
+                                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                                            exit={{ opacity: 0, scale: 0.95, y: 6 }}
+                                            transition={{ duration: 0.15 }}
+                                            className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-[var(--color-line)] bg-white p-1.5 shadow-lg"
+                                        >
+                                            {canAddSupervisor && (
+                                                <button
+                                                    type="button"
+                                                    className={menuItem}
+                                                    onClick={() => {
+                                                        setIsActionsMenuOpen(false)
+                                                        setIsSupervisorModalOpen(true)
+                                                    }}
+                                                >
+                                                    <User2 size={16} className="text-[var(--color-muted)]" /> Add supervisor
+                                                </button>
+                                            )}
+                                            {canManageSchedule && (
+                                                <button
+                                                    type="button"
+                                                    className={menuItem}
+                                                    onClick={() => {
+                                                        setIsActionsMenuOpen(false)
+                                                        setIsScheduleModalOpen(true)
+                                                    }}
+                                                >
+                                                    <Clock size={16} className="text-[var(--color-muted)]" />
+                                                    {currentSchedule ? 'Change schedule' : 'Set schedule'}
+                                                </button>
+                                            )}
+                                            {canEditLocation && (
+                                                <button
+                                                    type="button"
+                                                    className={menuItem}
+                                                    onClick={() => {
+                                                        setIsActionsMenuOpen(false)
+                                                        startEditingLocation()
+                                                    }}
+                                                >
+                                                    <MapPin size={16} className="text-[var(--color-muted)]" /> Edit location
+                                                </button>
+                                            )}
+                                            {role === 'super_admin' && (
+                                                <div className="mt-1 flex items-center justify-between rounded-lg border-t border-[var(--color-line)] px-3 py-2.5">
+                                                    <span className="text-sm font-medium text-[var(--color-ink)]">Active status</span>
+                                                    <button
+                                                        type="button"
+                                                        role="switch"
+                                                        aria-checked={isActive}
+                                                        disabled={toggleActive.isPending}
+                                                        onClick={() => toggleActive.mutate(company.id)}
+                                                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${isActive ? 'bg-[var(--color-accent)]' : 'bg-slate-300'}`}
+                                                    >
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${isActive ? 'translate-x-4' : 'translate-x-0.5'}`}
+                                                        />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Stats — each one jumps to where that number lives */}
+                <div className="grid grid-cols-2 divide-x divide-y divide-[var(--color-line)] border-t border-[var(--color-line)] bg-slate-50/50 sm:grid-cols-4 sm:divide-y-0">
+                    {stats.map((s) => (
+                        <button
+                            key={s.label}
+                            type="button"
+                            onClick={s.onClick}
+                            disabled={!s.onClick}
+                            className="group flex items-center gap-3 px-5 py-3.5 text-left transition hover:bg-white disabled:cursor-default"
+                        >
+                            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${s.wrap}`}>{s.icon}</span>
+                            <div className="min-w-0">
+                                <p className="text-lg font-bold leading-tight tabular-nums text-[var(--color-ink)]">{s.value}</p>
+                                <p className="truncate text-xs font-medium text-[var(--color-muted)]">{s.label}</p>
+                            </div>
+                        </button>
+                    ))}
+                </div>
+            </header>
+
+            {/* ── Map (full width, nothing covering it) ── */}
+            <div
+                ref={mapSectionRef}
+                className={`relative scroll-mt-4 overflow-hidden rounded-2xl border bg-white transition ${isEditingLocation ? 'border-[var(--color-accent)] ring-4 ring-[var(--color-accent)]/10' : 'border-[var(--color-line)]'}`}
+            >
+                {isEditingLocation ? (
+                    <>
+                        {/* Edit bar sits on top so it's visible right after scrolling here */}
+                        <div className="space-y-3 border-b border-[var(--color-line)] bg-[var(--color-accent-soft)]/50 px-5 py-4">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="flex items-start gap-3">
+                                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--color-accent)] text-white">
+                                        <MousePointerClick size={16} />
+                                    </span>
+                                    <div>
+                                        <p className="text-sm font-semibold text-[var(--color-ink)]">Editing location</p>
+                                        <p className="text-xs text-[var(--color-muted)]">
+                                            Click the map to move the pin, and draw on it to change the geofence. Press Esc to cancel.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => setIsAssignModalOpen(true)}
-                                        className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--color-accent)] px-3.5 text-sm font-medium text-white transition hover:bg-[var(--color-accent-hover)]"
+                                        onClick={() => setIsEditingLocation(false)}
+                                        disabled={isUpdatingLocation}
+                                        className={secondaryBtn}
                                     >
-                                        <Users2 size={15} /> Assign student
+                                        Cancel
                                     </button>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={() => setIsHistoryOpen(true)}
-                                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-line)] bg-white px-3.5 text-sm font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
-                                >
-                                    <History size={15} /> Deployment history
-                                </button>
+                                    <button type="button" disabled={isUpdatingLocation} onClick={saveLocation} className={primaryBtn}>
+                                        {isUpdatingLocation ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+                                        {isUpdatingLocation ? 'Saving…' : 'Save location'}
+                                    </button>
+                                </div>
                             </div>
+                            <label className="block text-xs font-semibold text-[var(--color-ink)]">
+                                Address
+                                <div className="relative mt-1">
+                                    <MapPin size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]" />
+                                    <input
+                                        value={locationAddress}
+                                        onChange={(e) => setLocationAddress(e.target.value)}
+                                        placeholder="e.g. Zone 4-A Igpit, Opol, Misamis Oriental"
+                                        className="h-10 w-full rounded-xl border border-[var(--color-line)] bg-white pl-9 pr-3 text-sm font-normal outline-none transition focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]/15"
+                                    />
+                                </div>
+                            </label>
+                            {locationError && <p className="text-xs font-medium text-red-600">{locationError}</p>}
                         </div>
-
+                        <LocationEditorMap
+                            initialPoint={hasLocation ? { latitude: company.latitude!, longitude: company.longitude! } : null}
+                            initialPolygon={(company.geofence_polygon ?? null) as GeoJSON.Polygon | null}
+                            onChange={setLocationDraft}
+                        />
+                    </>
+                ) : (
+                    <>
                         <MapboxMap
                             ref={mapRef}
-                            heightClassName="h-[300px] lg:h-[440px]"
+                            heightClassName="h-[320px] lg:h-[420px]"
                             center={company.longitude && company.latitude ? [company.longitude, company.latitude] : undefined}
                             zoom={17}
                             markers={markers}
@@ -579,19 +710,49 @@ export function CompanyDetailsPage() {
                             routeTo={routeTo}
                             onRouteInfo={setRouteInfo}
                         />
+
+                        {/* Small overlays only — top-left, away from the zoom controls */}
+                        {hasLocation && (
+                            <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-2">
+                                {routeLabel && (
+                                    <span className={`${mapChip} pointer-events-auto`} title={`From ${OCC_NAME}`}>
+                                        <Navigation size={13} className="text-[var(--color-accent)]" />
+                                        {routeLabel}
+                                    </span>
+                                )}
+                                {canEditLocation && (
+                                    <button
+                                        type="button"
+                                        onClick={startEditingLocation}
+                                        className={`${mapChip} pointer-events-auto hover:bg-white hover:text-[var(--color-accent)]`}
+                                    >
+                                        <Pencil size={13} /> Edit location
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {/* No pin yet: say so on the map itself */}
+                        {!hasLocation && (
+                            <div className="absolute inset-0 z-10 grid place-items-center bg-white/60 backdrop-blur-[1px]">
+                                <div className="flex max-w-xs flex-col items-center gap-2 rounded-2xl border border-[var(--color-line)] bg-white px-6 py-5 text-center shadow-lg">
+                                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-[var(--color-muted)]">
+                                        <MapPin size={18} />
+                                    </span>
+                                    <p className="text-sm font-semibold text-[var(--color-ink)]">No location set yet</p>
+                                    <p className="text-xs text-[var(--color-muted)]">
+                                        Without a pin, interns can't be checked against this company's geofence.
+                                    </p>
+                                    {canEditLocation && (
+                                        <button type="button" onClick={startEditingLocation} className={`${primaryBtn} mt-1 h-9`}>
+                                            <MapPin size={14} /> Set location
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </>
                 )}
-            </div>
-
-            {/* Quick stats: one slim strip instead of four tall tiles */}
-            <div className="grid grid-cols-2 divide-x divide-y divide-[var(--color-line)] overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white sm:grid-cols-4 sm:divide-y-0">
-                {stats.map((s) => (
-                    <div key={s.label} className="flex items-center gap-3 px-4 py-3">
-                        <span className="text-[var(--color-muted)]">{s.icon}</span>
-                        <p className="text-lg font-bold leading-none text-[var(--color-ink)]">{s.value}</p>
-                        <p className="truncate text-xs font-medium text-[var(--color-muted)]">{s.label}</p>
-                    </div>
-                ))}
             </div>
 
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -692,7 +853,7 @@ export function CompanyDetailsPage() {
                                                             </span>
                                                         </div>
                                                     </td>
-                                                    <td className="whitespace-nowrap px-4 py-3 text-[var(--color-muted)]">
+                                                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--color-muted)]">
                                                         {student.student_number}
                                                     </td>
                                                     <td className="px-4 py-3">
@@ -898,9 +1059,14 @@ export function CompanyDetailsPage() {
                         title="Location"
                         icon={<MapPin size={16} />}
                         action={
-                            canEditLocation && !isEditingLocation ? (
-                                <button type="button" onClick={startEditingLocation} className={smallBtn}>
-                                    <Pencil size={13} /> Edit
+                            canEditLocation ? (
+                                <button
+                                    type="button"
+                                    onClick={startEditingLocation}
+                                    className={smallBtn}
+                                    title={isEditingLocation ? 'Go to the map editor' : 'Edit on the map'}
+                                >
+                                    <Pencil size={13} /> {isEditingLocation ? 'Editing…' : 'Edit'}
                                 </button>
                             ) : undefined
                         }
