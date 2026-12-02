@@ -46,6 +46,7 @@ import HistoryDetailsPage from "./pages/details/HistoryDetailsPage";
 import SchoolYearDetailsPage from "./pages/details/SchoolYearDetailsPage";
 import DepartmentDocumentsPage from "./pages/details/DepartmentDocumentsPage";
 import {
+  AnnualReportsPage,
   AttendanceReportsPage,
   ComplianceReportsPage,
   EvaluationReportsPage,
@@ -163,6 +164,7 @@ function AppContent() {
               <Route path="/reports/evaluations" element={<EvaluationReportsPage />} />
               <Route path="/reports/completion" element={<CompletionReportsPage />} />
               <Route path="/reports/placements" element={<PlacementReportsPage />} />
+              <Route path="/reports/annual" element={<AnnualReportsPage />} />
               <Route path="/reports/audit" element={<AuditReportsPage />} />
               <Route path="/reports/summary" element={<SummaryReportsPage />} />
               <Route

@@ -4,6 +4,17 @@ import ReportsCategoryPage from "./ReportsCategoryPage";
 
 // `key` makes React start each category with fresh filters and a fresh selected report.
 
+/** Dean only: everyone else is sent back to the first report page. */
+export function AnnualReportsPage() {
+    const { user } = useAuth();
+
+    if (user?.role?.name !== "dean") {
+        return <Navigate to="/reports/attendance" replace />;
+    }
+
+    return <ReportsCategoryPage key="Annual" group="Annual" />;
+}
+
 export function AttendanceReportsPage() {
     return <ReportsCategoryPage key="Attendance" group="Attendance" />;
 }

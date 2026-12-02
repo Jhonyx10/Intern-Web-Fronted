@@ -26,6 +26,14 @@ export type ReportOptions = {
     scope_type: "coordinator" | "dean" | "super_admin";
     /** The dean's own course code */
     course_code: string | null;
+    /** The dean's own course name, used to prefill the SIPP report */
+    course_name?: string | null;
+    /** Active school year label (e.g. "2025-2026"), used to prefill the SIPP report */
+    school_year?: string | null;
+    /** The logged-in dean's name, used as the "Certified correct" signer (dean only) */
+    dean_name?: string | null;
+    /** Coordinators handling sections of the dean's course, used as the "Prepared by" signers */
+    coordinators?: string[];
 };
 
 /* ── Row types (match ReportsController) ───────────────────────── */
@@ -322,6 +330,19 @@ export type SectionSummaryRow = {
     absence_rate: number | null;
     late_rate: number | null;
     docs_compliance: number | null;
+};
+
+/** One intern on the "List of HTEs and student interns" sheet. */
+export type HteRow = {
+    no: number;
+    id: number;
+    company: string;
+    student_name: string;
+    student_number: string;
+    program: string | null;
+    gender: string;
+    start_date: string | null;
+    end_date: string | null;
 };
 
 /* ── Hooks ─────────────────────────────────────────────────────── */

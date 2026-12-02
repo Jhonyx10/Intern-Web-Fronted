@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   BarChart3,
   MapPin,
+  ScrollText,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { apiRequest } from '@/lib/api'
@@ -112,6 +113,7 @@ const navItems: NavItem[] = [
     section: 'academic',
     roles: ["super_admin", "dean", "coordinator"],
     children: [
+      { to: "/reports/annual", label: "Annual", icon: ScrollText, roles: ["dean"] },
       { to: "/reports/attendance", label: "Attendance", icon: Clock },
       { to: "/reports/compliance", label: "Compliance", icon: ClipboardCheck },
       { to: "/reports/evaluations", label: "Evaluations", icon: Award },

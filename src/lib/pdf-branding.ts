@@ -4,6 +4,9 @@
  */
 export const SCHOOL_NAME = "Opol Community College";
 
+/** School address, printed on the HTE & intern list. */
+export const SCHOOL_ADDRESS = "Opol, Misamis Oriental";
+
 /** Course / section printed under the school name on exports. */
 export type PdfScope = {
     course?: string | null;

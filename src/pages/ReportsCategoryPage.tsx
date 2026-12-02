@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
     AlertCircle,
     Award,
@@ -15,13 +15,17 @@ import {
     FileWarning,
     GraduationCap,
     Hourglass,
+    ListChecks,
     Loader2,
     LogOut,
     MapPin,
     Pencil,
+    Plus,
+    ScrollText,
     Search,
     Send,
     ShieldCheck,
+    Trash2,
     TrendingUp,
     UserMinus,
     Users,
@@ -41,6 +45,7 @@ import {
     type FaceScoreRow,
     type FollowUpRow,
     type GeofenceRow,
+    type HteRow,
     type MissedPunchOutRow,
     type NearingRow,
     type PunctualityRow,
@@ -60,6 +65,16 @@ import {
 } from "@/lib/queries/reports";
 import { buildTablePDF, exportTableCSV, type ExportTable } from "@/lib/table-export";
 import { buildBulkDTRPDF, formatDuration } from "@/lib/exportDtr";
+import { buildHtePDF, fmtHteDate } from "@/lib/hte-export";
+import {
+    buildSippPDF,
+    emptySippReport,
+    sippFromOptions,
+    sippHasContent,
+    type SippReportData,
+} from "@/lib/sipp-export";
+import { toast } from "@/components/Toaster";
+import type { PdfResult } from "@/lib/pdf-result";
 import { loadPdfBranding, type PdfScope } from "@/lib/pdf-branding";
 import { usePdfPreview } from "@/components/modal/previews/PdfPreviewModal";
 import { useTheme } from "@/context/ThemeContext";
@@ -139,6 +154,8 @@ type ReportKey =
     | "requirements"
     | "evaluations"
     | "placements"
+    | "hte"
+    | "sipp"
     | "unassigned"
     | "workload"
     | "schedules"
@@ -166,6 +183,24 @@ type ReportDef = {
 };
 
 const REPORTS: ReportDef[] = [
+    {
+        key: "sipp",
+        group: "Annual",
+        title: "SIPP annual report",
+        description: "Issues, solutions and recommendations, with signatories. Filled in by hand.",
+        icon: ScrollText,
+        path: "", // no backend data: the coordinator writes the content
+        usesDates: false,
+    },
+    {
+        key: "hte",
+        group: "Annual",
+        title: "HTE & intern list",
+        description: "Host establishments, interns, program, gender and internship dates. Can print the SIPP report first.",
+        icon: ListChecks,
+        path: "hte-list",
+        usesDates: false,
+    },
     {
         key: "sections",
         group: "Summary",
@@ -364,6 +399,7 @@ export type ReportGroup =
     | "Evaluations"
     | "Completion"
     | "Placements"
+    | "Annual"
     | "Audit";
 
 /** Heading and blurb shown at the top of each category page */
@@ -391,6 +427,10 @@ const GROUP_META: Record<ReportGroup, { title: string; description: string }> = 
     Placements: {
         title: "Placement Reports",
         description: "Company distribution, supervisors and schedule requests. Preview and export.",
+    },
+    Annual: {
+        title: "Annual Reports",
+        description: "The SIPP annual report and the HTE list, printed together or on their own.",
     },
     Audit: {
         title: "Audit Reports",
@@ -671,6 +711,20 @@ const placementCols: Col<PlacementRow>[] = [
     { header: "Active interns", value: (r) => r.active_interns },
     { header: "Removed / ended", value: (r) => r.inactive_interns },
     { header: "Supervisors", value: (r) => r.supervisors || "—" },
+];
+
+const hteCols: Col<HteRow>[] = [
+    { header: "No.", value: (r) => r.no },
+    { header: "Partner Host Training Establishment (HTE)", value: (r) => r.company },
+    {
+        header: "Name of Student Intern",
+        value: (r) => r.student_name,
+        cell: (r) => <StudentCell name={r.student_name} number={r.student_number} />,
+    },
+    { header: "Program", value: (r) => r.program ?? "—" },
+    { header: "Gender", value: (r) => r.gender || "—" },
+    { header: "Start", value: (r) => fmtHteDate(r.start_date) || "—" },
+    { header: "End", value: (r) => fmtHteDate(r.end_date) || "—" },
 ];
 
 const UNASSIGNED_STATUS = {
@@ -1138,6 +1192,7 @@ const TABLE_COLS: Partial<Record<ReportKey, Col<any>[]>> = {
     attendance: attendanceCols,
     evaluations: evaluationCols,
     placements: placementCols,
+    hte: hteCols,
     unassigned: unassignedCols,
     workload: workloadCols,
     schedules: scheduleCols,
@@ -1153,6 +1208,225 @@ const TABLE_COLS: Partial<Record<ReportKey, Col<any>[]>> = {
     geofence: geofenceCols,
     sections: sectionCols,
 };
+
+/* ─────────────────────────── SIPP draft (kept across navigation) ─────────────────────────── */
+
+type SippDraft = Pick<SippReportData, "issues" | "solutions" | "recommendations">;
+
+function loadSippDraft(key: string): Partial<SippDraft> {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as Partial<SippDraft>) : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveSippDraft(key: string, d: SippDraft) {
+    try {
+        if (!d.issues.trim() && !d.solutions.trim() && !d.recommendations.trim()) {
+            localStorage.removeItem(key);
+        } else {
+            localStorage.setItem(key, JSON.stringify(d));
+        }
+    } catch {
+        // storage unavailable: the draft just won't survive navigation
+    }
+}
+
+/* ─────────────────────────── SIPP annual report form ─────────────────────────── */
+
+const fieldClass =
+    "w-full rounded-xl border border-[var(--color-line)] bg-white px-3 py-2 text-xs text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]";
+
+function SippForm({
+    data,
+    onChange,
+    onPreview,
+    onClear,
+}: {
+    data: SippReportData;
+    onChange: (next: SippReportData) => void;
+    onPreview: () => void;
+    onClear: () => void;
+}) {
+    const set = <K extends keyof SippReportData>(key: K, value: SippReportData[K]) =>
+        onChange({ ...data, [key]: value });
+
+    const setPrepared = (i: number, patch: Partial<SippReportData["preparedBy"][number]>) =>
+        set(
+            "preparedBy",
+            data.preparedBy.map((p, idx) => (idx === i ? { ...p, ...patch } : p))
+        );
+
+    const columns: { key: "issues" | "solutions" | "recommendations"; label: string; hint: string }[] = [
+        {
+            key: "issues",
+            label: "Issues and concerns encountered",
+            hint: "Write each issue as a short paragraph. Leave a blank line between paragraphs.",
+        },
+        {
+            key: "solutions",
+            label: "Solutions",
+            hint: "What was done about the issues above.",
+        },
+        {
+            key: "recommendations",
+            label: "Recommendations",
+            hint: "Start a line with \u2022 for bullets. Leave a blank line between items.",
+        },
+    ];
+
+    return (
+        <div className="overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white shadow-[var(--shadow-soft)]">
+            <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] bg-slate-50/50 px-6 py-4">
+                <input
+                    type="text"
+                    value={data.academicYear}
+                    onChange={(e) => set("academicYear", e.target.value)}
+                    placeholder="2025-2026"
+                    aria-label="Academic year"
+                    className="w-28 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
+                />
+                <select
+                    value={data.semester}
+                    onChange={(e) => set("semester", e.target.value)}
+                    className={selectClass}
+                    aria-label="Semester"
+                >
+                    <option>First Semester</option>
+                    <option>Second Semester</option>
+                    <option>Summer</option>
+                </select>
+                <input
+                    type="text"
+                    value={data.degreeProgram}
+                    onChange={(e) => set("degreeProgram", e.target.value)}
+                    placeholder="Degree program, e.g. Bachelor of Science in Information Technology"
+                    aria-label="Degree program"
+                    className="min-w-[260px] flex-1 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
+                />
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (window.confirm("Clear the issues, solutions and recommendations?")) onClear();
+                    }}
+                    disabled={!data.issues && !data.solutions && !data.recommendations}
+                    className={`${outlineBtn} ml-auto`}
+                >
+                    <Trash2 size={13} />
+                    Clear text
+                </button>
+                <button type="button" onClick={onPreview} className={solidBtn}>
+                    <FileText size={13} />
+                    PDF
+                </button>
+            </div>
+
+            <div className="flex items-center gap-2 border-b border-[var(--color-line)] px-6 py-3">
+                <h2 className="text-base font-semibold text-[var(--color-ink)]">SIPP annual report</h2>
+                <span className="truncate text-xs text-[var(--color-muted)]">
+                    Annual report in the implementation of the Student Internship Program in the Philippines
+                </span>
+            </div>
+
+            <div className="space-y-6 p-6">
+                <div className="grid gap-4 lg:grid-cols-3">
+                    {columns.map((c) => (
+                        <label key={c.key} className="block">
+                            <span className="block text-xs font-semibold text-[var(--color-ink)]">{c.label}</span>
+                            <span className="mb-1.5 block text-[11px] text-[var(--color-muted)]">{c.hint}</span>
+                            <textarea
+                                value={data[c.key]}
+                                onChange={(e) => set(c.key, e.target.value)}
+                                rows={14}
+                                className={`${fieldClass} resize-y leading-relaxed`}
+                            />
+                        </label>
+                    ))}
+                </div>
+
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <div>
+                        <div className="mb-2 flex items-center justify-between">
+                            <p className="text-xs font-semibold text-[var(--color-ink)]">Prepared by</p>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    set("preparedBy", [...data.preparedBy, { name: "", title: "OJT Coordinator" }])
+                                }
+                                className={outlineBtn}
+                            >
+                                <Plus size={13} />
+                                Add
+                            </button>
+                        </div>
+                        <div className="space-y-2">
+                            {data.preparedBy.map((p, i) => (
+                                <div key={i} className="flex items-center gap-2">
+                                    <input
+                                        type="text"
+                                        value={p.name}
+                                        onChange={(e) => setPrepared(i, { name: e.target.value })}
+                                        placeholder="Full name, e.g. Juan A. Dela Cruz, MIT"
+                                        aria-label={`Prepared by ${i + 1} name`}
+                                        className={fieldClass}
+                                    />
+                                    <input
+                                        type="text"
+                                        value={p.title}
+                                        onChange={(e) => setPrepared(i, { title: e.target.value })}
+                                        placeholder="Title"
+                                        aria-label={`Prepared by ${i + 1} title`}
+                                        className={`${fieldClass} max-w-[170px]`}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            set(
+                                                "preparedBy",
+                                                data.preparedBy.filter((_, idx) => idx !== i)
+                                            )
+                                        }
+                                        aria-label="Remove"
+                                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                                    >
+                                        <Trash2 size={14} />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div>
+                        <p className="mb-2 text-xs font-semibold text-[var(--color-ink)]">Certified correct</p>
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="text"
+                                value={data.certifiedBy.name}
+                                onChange={(e) => set("certifiedBy", { ...data.certifiedBy, name: e.target.value })}
+                                placeholder="Full name"
+                                aria-label="Certified by name"
+                                className={fieldClass}
+                            />
+                            <input
+                                type="text"
+                                value={data.certifiedBy.title}
+                                onChange={(e) => set("certifiedBy", { ...data.certifiedBy, title: e.target.value })}
+                                placeholder="Title (optional)"
+                                aria-label="Certified by title"
+                                className={`${fieldClass} max-w-[170px]`}
+                            />
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-[var(--color-muted)]">
+                            Names print in capitals on a signature line. Leave a name empty to sign by hand.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 /* ─────────────────────────── page ─────────────────────────── */
 
@@ -1176,6 +1450,86 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
     const [dateTo, setDateTo] = useState(() => thisMonth().to);
     const [minAbsences, setMinAbsences] = useState("3");
     const [missedView, setMissedView] = useState<"open" | "all">("open");
+
+    // HTE list: printed under the report title ("AY ... semester").
+    // Starts from today's date, then switches to the active school year once options load.
+    const [hteAy, setHteAy] = useState(() => {
+        const now = new Date();
+        const y = now.getFullYear();
+        return now.getMonth() >= 5 ? `${y} - ${y + 1}` : `${y - 1} - ${y}`;
+    });
+    const [hteSem, setHteSem] = useState(() => {
+        const m = new Date().getMonth();
+        return m >= 7 ? "First Semester" : m >= 5 ? "Summer" : "Second Semester";
+    });
+
+    // Use the active school year instead of guessing from today's date
+    useEffect(() => {
+        if (options?.school_year) setHteAy(options.school_year);
+    }, [options?.school_year]);
+
+    // HTE list: print the SIPP annual report as the front page
+    const [hteCover, setHteCover] = useState(true);
+
+    // SIPP annual report: free text typed by the user (no backend data)
+    // The three text fields are kept in localStorage, so leaving the page by accident loses nothing.
+    // They are cleared once the PDF has been downloaded.
+    const draftKey = `sipp-draft:${(user as { id?: number | string } | null)?.id ?? "me"}`;
+    const [sipp, setSipp] = useState<SippReportData>(() => ({
+        ...emptySippReport(),
+        ...loadSippDraft(draftKey),
+    }));
+
+    useEffect(() => {
+        saveSippDraft(draftKey, {
+            issues: sipp.issues,
+            solutions: sipp.solutions,
+            recommendations: sipp.recommendations,
+        });
+    }, [draftKey, sipp.issues, sipp.solutions, sipp.recommendations]);
+
+    function clearSippText() {
+        setSipp((p) => ({ ...p, issues: "", solutions: "", recommendations: "" }));
+    }
+
+    /** Clears the SIPP text fields after the PDF is saved from the preview's Download button. */
+    function clearAfterDownload(result: PdfResult | null): PdfResult | null {
+        if (!result) return result;
+        const doc = result.doc as any;
+        const original = doc.save.bind(doc);
+        doc.save = (...args: unknown[]) => {
+            const out = original(...args);
+            clearSippText();
+            return out;
+        };
+        return result;
+    }
+
+    // Fill in the degree program from the user's course, unless they already typed one
+    useEffect(() => {
+        const name =
+            options?.course_name ??
+            options?.courses?.find((c) => String(c.id) === courseId)?.name ??
+            "";
+        if (name) setSipp((p) => (p.degreeProgram ? p : { ...p, degreeProgram: name }));
+    }, [options, courseId]);
+
+    // Prefill the SIPP form once from the system: school year, program, coordinators, dean.
+    // Runs once, so it never overwrites what the user has already typed.
+    const sippSeeded = useRef(false);
+    useEffect(() => {
+        if (!options || sippSeeded.current) return;
+        sippSeeded.current = true;
+
+        const seeded = sippFromOptions(options);
+        setSipp((p) => ({
+            ...seeded,
+            degreeProgram: seeded.degreeProgram || p.degreeProgram,
+            issues: p.issues,
+            solutions: p.solutions,
+            recommendations: p.recommendations,
+        }));
+    }, [options]);
 
     // Bulk DTR: interns the user unticked (everyone is ticked by default)
     const [excluded, setExcluded] = useState<Set<number>>(new Set());
@@ -1211,7 +1565,7 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
         def.path,
         filters,
         token,
-        !invalidRange
+        !invalidRange && reportKey !== "sipp"
     );
 
     const rows = (query.data?.data ?? []) as unknown[];
@@ -1337,9 +1691,28 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
     const previewCsv = () => setCsvPreview(buildTable());
 
     async function previewTable() {
+        // The HTE list copies the official sheet, so it has its own layout
+        if (reportKey === "hte") {
+            if (hteCover && !sippHasContent(sipp)) {
+                toast.error("Fill in the SIPP annual report first, or untick the front page option.");
+                return;
+            }
+            const result = buildHtePDF(
+                rows as HteRow[],
+                { academicYear: hteAy, semester: hteSem },
+                undefined,
+                hteCover ? sipp : null
+            );
+            // Only clear the SIPP text when it was actually printed as the front page
+            show(hteCover ? clearAfterDownload(result) : result);
+            return;
+        }
+
         const branding = await loadPdfBranding(logoUrl || OCCLOGO, undefined, pdfScope);
         show(buildTablePDF(buildTable(), branding));
     }
+
+    const previewSipp = () => show(clearAfterDownload(buildSippPDF(sipp)));
 
     /* bulk DTR */
     const dtrStudents = (reportKey === "dtr" ? rows : []) as DtrStudent[];
@@ -1421,291 +1794,336 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                 </div>
             )}
 
-            {/* Result panel */}
-            <div className="overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white shadow-[var(--shadow-soft)]">
-                {/* Filter bar */}
-                <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] bg-slate-50/50 px-6 py-4">
-                    {/* Super admin only: everyone else is fixed to their own course / sections */}
-                    {options?.can_filter_course && (
-                        <select
-                            value={courseId}
-                            onChange={(e) => {
-                                setCourseId(e.target.value);
-                                // sections and companies belong to a course, so reset them
-                                setSectionId("");
-                                setCompanyId("");
-                            }}
-                            className={selectClass}
-                        >
-                            <option value="">All departments</option>
-                            {options.courses.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.code} · {c.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-
-                    <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className={selectClass}>
-                        <option value="">All sections</option>
-                        {options?.sections.map((s) => (
-                            <option key={s.id} value={s.id}>
-                                {s.course_code ? `${s.course_code} · ` : ""}
-                                {s.name}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
-                        <option value="">All companies</option>
-                        {options?.companies.map((c) => (
-                            <option key={c.id} value={c.id}>
-                                {c.name}
-                            </option>
-                        ))}
-                    </select>
-
-                    {def.usesDates && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            <div className="flex items-center rounded-xl border border-[var(--color-line)] bg-white p-1 shadow-sm">
-                                {[
-                                    { label: "This month", get: thisMonth },
-                                    { label: "Last month", get: lastMonth },
-                                ].map((p) => (
-                                    <button
-                                        key={p.label}
-                                        type="button"
-                                        onClick={() => {
-                                            const r = p.get();
-                                            setDateFrom(r.from);
-                                            setDateTo(r.to);
-                                        }}
-                                        className="rounded-lg px-3 py-1 text-xs font-semibold text-[var(--color-muted)] transition hover:bg-slate-100 hover:text-[var(--color-ink)]"
-                                    >
-                                        {p.label}
-                                    </button>
+            {/* Result panel (the SIPP report is a form, everything else is a table) */}
+            {reportKey === "sipp" ? (
+                <SippForm data={sipp} onChange={setSipp} onPreview={previewSipp} onClear={clearSippText} />
+            ) : (
+                <div className="overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white shadow-[var(--shadow-soft)]">
+                    {/* Filter bar */}
+                    <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] bg-slate-50/50 px-6 py-4">
+                        {/* Super admin only: everyone else is fixed to their own course / sections */}
+                        {options?.can_filter_course && (
+                            <select
+                                value={courseId}
+                                onChange={(e) => {
+                                    setCourseId(e.target.value);
+                                    // sections and companies belong to a course, so reset them
+                                    setSectionId("");
+                                    setCompanyId("");
+                                }}
+                                className={selectClass}
+                            >
+                                <option value="">All departments</option>
+                                {options.courses.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.code} · {c.name}
+                                    </option>
                                 ))}
-                            </div>
-                            <div className="flex items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1 text-xs">
-                                <input
-                                    type="date"
-                                    value={dateFrom}
-                                    max={dateTo || undefined}
-                                    onChange={(e) => setDateFrom(e.target.value)}
-                                    className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
-                                    aria-label="Date from"
-                                />
-                                <span className="text-slate-400">to</span>
-                                <input
-                                    type="date"
-                                    value={dateTo}
-                                    min={dateFrom || undefined}
-                                    onChange={(e) => setDateTo(e.target.value)}
-                                    className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
-                                    aria-label="Date to"
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="relative">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]" />
-                        <input
-                            type="text"
-                            placeholder="Search student or ID..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="w-52 rounded-xl border border-[var(--color-line)] bg-white py-1.5 pl-8 pr-8 text-xs outline-none transition focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
-                        />
-                        {search && (
-                            <button
-                                type="button"
-                                onClick={() => setSearch("")}
-                                aria-label="Clear search"
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                            >
-                                <X size={13} />
-                            </button>
+                            </select>
                         )}
-                    </div>
 
-                    {reportKey === "absentees" && (
-                        <select
-                            value={minAbsences}
-                            onChange={(e) => setMinAbsences(e.target.value)}
-                            className={selectClass}
-                            aria-label="Minimum absences"
-                        >
-                            {["1", "2", "3", "5"].map((n) => (
-                                <option key={n} value={n}>
-                                    {n}+ absences
+                        <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className={selectClass}>
+                            <option value="">All sections</option>
+                            {options?.sections.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                    {s.course_code ? `${s.course_code} · ` : ""}
+                                    {s.name}
                                 </option>
                             ))}
                         </select>
-                    )}
 
-
-                    {reportKey === "missed" && (
-                        <select
-                            value={missedView}
-                            onChange={(e) => setMissedView(e.target.value as "open" | "all")}
-                            className={selectClass}
-                            aria-label="Missed punch-out view"
-                        >
-                            <option value="open">Needs action</option>
-                            <option value="all">Include corrected</option>
+                        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
+                            <option value="">All companies</option>
+                            {options?.companies.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name}
+                                </option>
+                            ))}
                         </select>
-                    )}
 
-                    {/* Export actions: every button opens a preview with its own Download */}
-                    <div className="ml-auto flex items-center gap-2">
-                        {reportKey === "dtr" ? (
-                            <button
-                                type="button"
-                                onClick={previewDtr}
-                                disabled={selectedStudents.length === 0 || invalidRange}
-                                className={solidBtn}
-                            >
-                                <FileText size={13} />
-                                Export DTR PDF ({selectedStudents.length})
-                            </button>
-                        ) : (
-                            <>
+                        {def.usesDates && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex items-center rounded-xl border border-[var(--color-line)] bg-white p-1 shadow-sm">
+                                    {[
+                                        { label: "This month", get: thisMonth },
+                                        { label: "Last month", get: lastMonth },
+                                    ].map((p) => (
+                                        <button
+                                            key={p.label}
+                                            type="button"
+                                            onClick={() => {
+                                                const r = p.get();
+                                                setDateFrom(r.from);
+                                                setDateTo(r.to);
+                                            }}
+                                            className="rounded-lg px-3 py-1 text-xs font-semibold text-[var(--color-muted)] transition hover:bg-slate-100 hover:text-[var(--color-ink)]"
+                                        >
+                                            {p.label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="flex items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1 text-xs">
+                                    <input
+                                        type="date"
+                                        value={dateFrom}
+                                        max={dateTo || undefined}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
+                                        aria-label="Date from"
+                                    />
+                                    <span className="text-slate-400">to</span>
+                                    <input
+                                        type="date"
+                                        value={dateTo}
+                                        min={dateFrom || undefined}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
+                                        aria-label="Date to"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="relative">
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]" />
+                            <input
+                                type="text"
+                                placeholder="Search student or ID..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="w-52 rounded-xl border border-[var(--color-line)] bg-white py-1.5 pl-8 pr-8 text-xs outline-none transition focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
+                            />
+                            {search && (
                                 <button
                                     type="button"
-                                    onClick={previewCsv}
-                                    disabled={rows.length === 0}
-                                    className={outlineBtn}
+                                    onClick={() => setSearch("")}
+                                    aria-label="Clear search"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                                 >
-                                    <FileSpreadsheet size={13} />
-                                    CSV
+                                    <X size={13} />
                                 </button>
+                            )}
+                        </div>
+
+                        {reportKey === "absentees" && (
+                            <select
+                                value={minAbsences}
+                                onChange={(e) => setMinAbsences(e.target.value)}
+                                className={selectClass}
+                                aria-label="Minimum absences"
+                            >
+                                {["1", "2", "3", "5"].map((n) => (
+                                    <option key={n} value={n}>
+                                        {n}+ absences
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+
+
+                        {reportKey === "missed" && (
+                            <select
+                                value={missedView}
+                                onChange={(e) => setMissedView(e.target.value as "open" | "all")}
+                                className={selectClass}
+                                aria-label="Missed punch-out view"
+                            >
+                                <option value="open">Needs action</option>
+                                <option value="all">Include corrected</option>
+                            </select>
+                        )}
+
+                        {/* HTE list: academic year and semester printed on the PDF title block */}
+                        {reportKey === "hte" && (
+                            <>
+                                <input
+                                    type="text"
+                                    value={hteAy}
+                                    onChange={(e) => setHteAy(e.target.value)}
+                                    placeholder="2025 - 2026"
+                                    aria-label="Academic year"
+                                    className="w-28 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
+                                />
+                                <select
+                                    value={hteSem}
+                                    onChange={(e) => setHteSem(e.target.value)}
+                                    className={selectClass}
+                                    aria-label="Semester"
+                                >
+                                    <option>First Semester</option>
+                                    <option>Second Semester</option>
+                                    <option>Summer</option>
+                                </select>
+                                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink)]">
+                                    <input
+                                        type="checkbox"
+                                        checked={hteCover}
+                                        onChange={(e) => setHteCover(e.target.checked)}
+                                    />
+                                    Include SIPP front page
+                                </label>
+                                {hteCover && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setReportKey("sipp")}
+                                        className="text-xs font-medium text-[var(--color-accent)] underline"
+                                    >
+                                        {sippHasContent(sipp) ? "Edit front page" : "Fill in front page"}
+                                    </button>
+                                )}
+                            </>
+                        )}
+
+                        {/* Export actions: every button opens a preview with its own Download */}
+                        <div className="ml-auto flex items-center gap-2">
+                            {reportKey === "dtr" ? (
                                 <button
                                     type="button"
-                                    onClick={previewTable}
-                                    disabled={rows.length === 0}
+                                    onClick={previewDtr}
+                                    disabled={selectedStudents.length === 0 || invalidRange}
                                     className={solidBtn}
                                 >
                                     <FileText size={13} />
-                                    PDF
+                                    Export DTR PDF ({selectedStudents.length})
                                 </button>
-                            </>
-                        )}
+                            ) : (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={previewCsv}
+                                        disabled={rows.length === 0}
+                                        className={outlineBtn}
+                                    >
+                                        <FileSpreadsheet size={13} />
+                                        CSV
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={previewTable}
+                                        disabled={rows.length === 0}
+                                        className={solidBtn}
+                                    >
+                                        <FileText size={13} />
+                                        PDF
+                                    </button>
+                                </>
+                            )}
+                        </div>
                     </div>
-                </div>
 
-                {/* Title row */}
-                <div className="flex items-center gap-2 border-b border-[var(--color-line)] px-6 py-3">
-                    <h2 className="text-base font-semibold text-[var(--color-ink)]">{def.title}</h2>
-                    <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                        {rows.length}
-                    </span>
-                    <span className="ml-2 truncate text-xs text-[var(--color-muted)]">{subtitle}</span>
-                </div>
+                    {/* Title row */}
+                    <div className="flex items-center gap-2 border-b border-[var(--color-line)] px-6 py-3">
+                        <h2 className="text-base font-semibold text-[var(--color-ink)]">{def.title}</h2>
+                        <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                            {rows.length}
+                        </span>
+                        <span className="ml-2 truncate text-xs text-[var(--color-muted)]">{subtitle}</span>
+                    </div>
 
-                {/* Body */}
-                {invalidRange ? (
-                    <div className="p-12 text-center text-xs font-medium text-rose-600">
-                        The start date must be on or before the end date.
-                    </div>
-                ) : query.isLoading ? (
-                    <div className="flex items-center justify-center gap-2 p-12 text-xs text-[var(--color-muted)]">
-                        <Loader2 size={16} className="animate-spin text-[var(--color-accent)]" />
-                        Loading report...
-                    </div>
-                ) : query.isError ? (
-                    <div className="p-12 text-center">
-                        <AlertCircle size={28} className="mx-auto mb-2 text-rose-500" />
-                        <p className="text-xs font-medium text-slate-700">Failed to load this report.</p>
-                        <button
-                            type="button"
-                            onClick={() => query.refetch()}
-                            className="mt-2 text-xs font-medium text-[var(--color-accent)] underline"
-                        >
-                            Try again
-                        </button>
-                    </div>
-                ) : rows.length === 0 ? (
-                    <div className="p-12 text-center">
-                        <FileText size={32} className="mx-auto mb-2 text-slate-300" />
-                        <p className="text-sm font-semibold text-[var(--color-ink)]">No data for these filters</p>
-                        <p className="mt-0.5 text-xs text-[var(--color-muted)]">
-                            Try a different date range, section, or company.
-                        </p>
-                    </div>
-                ) : reportKey === "dtr" ? (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs text-[var(--color-muted)]">
-                            <thead className="border-b border-[var(--color-line)] bg-slate-50 text-[11px] font-semibold uppercase text-slate-600">
-                                <tr>
-                                    <th className="w-10 px-5 py-3">
-                                        <input
-                                            type="checkbox"
-                                            checked={allSelected}
-                                            onChange={toggleAll}
-                                            aria-label="Select all interns"
-                                        />
-                                    </th>
-                                    <th className="px-5 py-3">Student</th>
-                                    <th className="px-5 py-3">Section</th>
-                                    <th className="px-5 py-3">Company</th>
-                                    <th className="px-5 py-3">Days logged</th>
-                                    <th className="px-5 py-3">Total time</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
-                                {dtrStudents.map((s) => {
-                                    const days = new Set(
-                                        s.time_logs.map((l) => (l.time_in ?? "").slice(0, 10)).filter(Boolean)
-                                    ).size;
-                                    const minutes = s.time_logs.reduce((n, l) => n + (l.duration_minutes ?? 0), 0);
-                                    return (
-                                        <tr key={s.id} className="transition hover:bg-slate-50/70">
-                                            <td className="px-5 py-3">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={!excluded.has(s.id)}
-                                                    onChange={() => toggleStudent(s.id)}
-                                                    aria-label={`Include ${s.first_name} ${s.last_name}`}
-                                                />
-                                            </td>
-                                            <td className="px-5 py-3">
-                                                <StudentCell
-                                                    name={[s.first_name, s.middle_name, s.last_name].filter(Boolean).join(" ")}
-                                                    number={s.student_number}
-                                                />
-                                            </td>
-                                            <td className="whitespace-nowrap px-5 py-3">
-                                                {s.course_code && (
-                                                    <span className="mr-1.5 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                                        {s.course_code}
-                                                    </span>
-                                                )}
-                                                {s.section ?? "—"}
-                                            </td>
-                                            <td className="whitespace-nowrap px-5 py-3">{s.companies[0]?.name ?? "—"}</td>
-                                            <td className="px-5 py-3 font-semibold">{days}</td>
-                                            <td className="px-5 py-3 font-semibold text-emerald-700">
-                                                {formatDuration(minutes)}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : (
-                    <DataTable
-                        cols={activeCols}
-                        rows={rows as any[]}
-                        rowClass={
-                            reportKey === "sections"
-                                ? (r: SectionSummaryRow) => (r.is_total ? "bg-slate-50 font-semibold" : "")
-                                : undefined
-                        }
-                    />
-                )}
-            </div>
+                    {/* Body */}
+                    {invalidRange ? (
+                        <div className="p-12 text-center text-xs font-medium text-rose-600">
+                            The start date must be on or before the end date.
+                        </div>
+                    ) : query.isLoading ? (
+                        <div className="flex items-center justify-center gap-2 p-12 text-xs text-[var(--color-muted)]">
+                            <Loader2 size={16} className="animate-spin text-[var(--color-accent)]" />
+                            Loading report...
+                        </div>
+                    ) : query.isError ? (
+                        <div className="p-12 text-center">
+                            <AlertCircle size={28} className="mx-auto mb-2 text-rose-500" />
+                            <p className="text-xs font-medium text-slate-700">Failed to load this report.</p>
+                            <button
+                                type="button"
+                                onClick={() => query.refetch()}
+                                className="mt-2 text-xs font-medium text-[var(--color-accent)] underline"
+                            >
+                                Try again
+                            </button>
+                        </div>
+                    ) : rows.length === 0 ? (
+                        <div className="p-12 text-center">
+                            <FileText size={32} className="mx-auto mb-2 text-slate-300" />
+                            <p className="text-sm font-semibold text-[var(--color-ink)]">No data for these filters</p>
+                            <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+                                Try a different date range, section, or company.
+                            </p>
+                        </div>
+                    ) : reportKey === "dtr" ? (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs text-[var(--color-muted)]">
+                                <thead className="border-b border-[var(--color-line)] bg-slate-50 text-[11px] font-semibold uppercase text-slate-600">
+                                    <tr>
+                                        <th className="w-10 px-5 py-3">
+                                            <input
+                                                type="checkbox"
+                                                checked={allSelected}
+                                                onChange={toggleAll}
+                                                aria-label="Select all interns"
+                                            />
+                                        </th>
+                                        <th className="px-5 py-3">Student</th>
+                                        <th className="px-5 py-3">Section</th>
+                                        <th className="px-5 py-3">Company</th>
+                                        <th className="px-5 py-3">Days logged</th>
+                                        <th className="px-5 py-3">Total time</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
+                                    {dtrStudents.map((s) => {
+                                        const days = new Set(
+                                            s.time_logs.map((l) => (l.time_in ?? "").slice(0, 10)).filter(Boolean)
+                                        ).size;
+                                        const minutes = s.time_logs.reduce((n, l) => n + (l.duration_minutes ?? 0), 0);
+                                        return (
+                                            <tr key={s.id} className="transition hover:bg-slate-50/70">
+                                                <td className="px-5 py-3">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={!excluded.has(s.id)}
+                                                        onChange={() => toggleStudent(s.id)}
+                                                        aria-label={`Include ${s.first_name} ${s.last_name}`}
+                                                    />
+                                                </td>
+                                                <td className="px-5 py-3">
+                                                    <StudentCell
+                                                        name={[s.first_name, s.middle_name, s.last_name].filter(Boolean).join(" ")}
+                                                        number={s.student_number}
+                                                    />
+                                                </td>
+                                                <td className="whitespace-nowrap px-5 py-3">
+                                                    {s.course_code && (
+                                                        <span className="mr-1.5 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                                            {s.course_code}
+                                                        </span>
+                                                    )}
+                                                    {s.section ?? "—"}
+                                                </td>
+                                                <td className="whitespace-nowrap px-5 py-3">{s.companies[0]?.name ?? "—"}</td>
+                                                <td className="px-5 py-3 font-semibold">{days}</td>
+                                                <td className="px-5 py-3 font-semibold text-emerald-700">
+                                                    {formatDuration(minutes)}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <DataTable
+                            cols={activeCols}
+                            rows={rows as any[]}
+                            rowClass={
+                                reportKey === "sections"
+                                    ? (r: SectionSummaryRow) => (r.is_total ? "bg-slate-50 font-semibold" : "")
+                                    : undefined
+                            }
+                        />
+                    )}
+                </div>
+            )}
 
             {modal}
             <CsvPreviewModal table={csvPreview} onClose={() => setCsvPreview(null)} />
