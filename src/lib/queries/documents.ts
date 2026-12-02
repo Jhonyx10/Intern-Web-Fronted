@@ -18,6 +18,7 @@ export interface DocumentRequirement {
   is_active: boolean
   recurrence: 'none' | 'daily' | 'weekly'
   document_type?: 'common' | 'departmental'
+  applies_to_gender?: 'male' | 'female' | null
   created_by?: { id: number; name: string } | null
 }
 
@@ -43,6 +44,7 @@ type CreateRequirementPayload = {
   accepted_file_types?: string
   recurrence?: 'none' | 'daily' | 'weekly'
   document_type?: 'common' | 'departmental'
+  applies_to_gender?: 'male' | 'female'
   course_ids?: number[]
   deadline_at?: string
   school_year_id?: number

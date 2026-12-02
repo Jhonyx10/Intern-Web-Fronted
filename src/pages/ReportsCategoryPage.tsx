@@ -505,23 +505,41 @@ export function DataTable<T,>({
     /** Extra classes per row, e.g. to highlight a totals row */
     rowClass?: (row: T) => string;
 }) {
+    // The table scrolls inside its own box (both ways), so the sideways scrollbar is
+    // always visible at the bottom of the box instead of at the end of a long page.
+    // The header row and the first column stay in place while scrolling.
     return (
-        <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-[var(--color-muted)]">
-                <thead className="border-b border-[var(--color-line)] bg-slate-50 text-[11px] font-semibold uppercase text-slate-600">
+        <div className="max-h-[70vh] overflow-auto overscroll-x-contain">
+            <table className="w-full border-separate border-spacing-0 text-left text-xs text-[var(--color-muted)]">
+                <thead className="text-[11px] font-semibold uppercase text-slate-600">
                     <tr>
-                        {cols.map((c) => (
-                            <th key={c.header} className="whitespace-nowrap px-5 py-3">
+                        {cols.map((c, i) => (
+                            <th
+                                key={c.header}
+                                className={`sticky top-0 whitespace-nowrap border-b border-[var(--color-line)] bg-slate-50 px-5 py-3 ${i === 0
+                                    ? "left-0 z-30 shadow-[1px_0_0_var(--color-line)]"
+                                    : "z-20"
+                                    }`}
+                            >
                                 {c.header}
                             </th>
                         ))}
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
+                <tbody className="text-[var(--color-ink)]">
                     {rows.map((r, i) => (
-                        <tr key={i} className={`transition hover:bg-slate-50/70 ${rowClass?.(r) ?? ""}`}>
-                            {cols.map((c) => (
-                                <td key={c.header} className="whitespace-nowrap px-5 py-3">
+                        <tr
+                            key={i}
+                            className={`transition ${rowClass?.(r) || "bg-white hover:bg-slate-50"}`}
+                        >
+                            {cols.map((c, j) => (
+                                <td
+                                    key={c.header}
+                                    className={`whitespace-nowrap border-b border-[var(--color-line)] px-5 py-3 ${j === 0
+                                        ? "sticky left-0 z-10 bg-inherit shadow-[1px_0_0_var(--color-line)]"
+                                        : ""
+                                        }`}
+                                >
                                     {c.cell ? c.cell(r) : c.value(r)}
                                 </td>
                             ))}
