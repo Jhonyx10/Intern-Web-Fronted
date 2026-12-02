@@ -8,7 +8,7 @@ import {
     type EvaluationSubmission,
 } from "@/lib/queries/evaluation";
 import { useCurrentSchoolYear } from "@/lib/queries/school-year";
-import { EvaluationReviewModal } from "@/components/modal/EvaluationReviewModal";
+import { EvaluationReviewModal } from "@/components/modal/previews/EvaluationReviewModal";
 
 function formatDateTime(value: string | null) {
     if (!value) return "—";

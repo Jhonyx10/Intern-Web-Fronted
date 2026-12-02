@@ -61,7 +61,7 @@ import {
 import { buildTablePDF, exportTableCSV, type ExportTable } from "@/lib/table-export";
 import { buildBulkDTRPDF, formatDuration } from "@/lib/exportDtr";
 import { loadPdfBranding, type PdfScope } from "@/lib/pdf-branding";
-import { usePdfPreview } from "@/components/modal/PdfPreviewModal";
+import { usePdfPreview } from "@/components/modal/previews/PdfPreviewModal";
 import { useTheme } from "@/context/ThemeContext";
 import OCCLOGO from "@/assets/OCC logo.webp";
 

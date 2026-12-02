@@ -56,6 +56,7 @@ import {
 } from "./pages/ReportsPage";
 
 import AttendancePage from "./pages/dean/AttendancePage";
+import SiteVisitsPage from "./pages/SiteVisitsPage";
 
 function AppContent() {
   const { user } = useAuth();
@@ -151,6 +152,10 @@ function AppContent() {
               <Route
                 path="/attendance"
                 element={<AttendancePage />}
+              />
+              <Route
+                path="/site-visits"
+                element={<SiteVisitsPage />}
               />
               <Route path="/reports" element={<Navigate to="/reports/attendance" replace />} />
               <Route path="/reports/attendance" element={<AttendanceReportsPage />} />

@@ -34,12 +34,12 @@ import {
 } from "@/lib/queries/supervisor";
 import { useAuth } from "@/lib/auth";
 import { useCurrentSchoolYear } from "@/lib/queries/school-year";
-import AddEditScheduleModal from "@/components/modal/AddEditScheduleModal";
+import AddEditScheduleModal from "@/components/modal/post/AddEditScheduleModal";
 import {
   UpdateTimeOutModal,
   type TimeLogEditInput,
-} from "@/components/modal/UpdateTimeOutModal";
-import { AddTimeLogModal } from "@/components/modal/AddTimeLogModal";
+} from "@/components/modal/edit/UpdateTimeOutModal";
+import { AddTimeLogModal } from "@/components/modal/post/AddTimeLogModal";
 import { SessionBadge } from "@/components/SessionBadge";
 
 // ─── helpers ────────────────────────────────────────────────────────────────

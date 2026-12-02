@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import { suggestWeekNo } from '@/lib/WeeklyReportRows'
-import { backdropVariants, panelVariants } from './ModalVariant'
+import { backdropVariants, panelVariants } from '../ModalVariant'
 
 export type WeeklyReportExportInput = {
     weekDate: Date // any date inside the chosen week

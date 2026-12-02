@@ -25,9 +25,9 @@ import {
     useMarkNotificationRead,
     type AttendanceRecord,
 } from "@/lib/queries/attendance";
-import { TimeLogDetails } from "@/components/modal/TimeLogDetails";
-import { AbsenceViewModal } from "@/components/modal/AbsenceViewModal";
-import ImportAttendanceModal from "@/components/modal/ImportAttendanceModal";
+import { TimeLogDetails } from "@/components/modal/attendance/TimeLogDetails";
+import { AbsenceViewModal } from "@/components/modal/attendance/AbsenceViewModal";
+import ImportAttendanceModal from "@/components/modal/imports/ImportAttendanceModal";
 import { SessionBadge } from "@/components/SessionBadge";
 import { useAuth } from "@/lib/auth";
 import { useCurrentSchoolYear } from "@/lib/queries/school-year";
@@ -591,8 +591,10 @@ export default function AttendancePage() {
     const isCustomRange = range === "custom";
     const isAbsenceView = viewMode === "absences";
 
+    const isCoordinator = (user?.role?.name ?? "").toLowerCase() === "coordinator";
+
     // Only coordinators import attendance, and only from the Logs tab
-    const canImport = (user?.role?.name ?? "").toLowerCase() === "coordinator" && viewMode === "logs";
+    const canImport = isCoordinator && viewMode === "logs";
 
     // Week / Month in the Logs view: show one row per student instead of one per log.
     const groupByStudent = viewMode === "logs" && (range === "week" || range === "month");
@@ -815,6 +817,7 @@ export default function AttendancePage() {
                             key={o.key}
                             type="button"
                             onClick={() => setViewMode(o.key)}
+                            aria-pressed={viewMode === o.key}
                             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${viewMode === o.key
                                 ? "bg-slate-700 text-white shadow-xs"
                                 : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
@@ -834,459 +837,459 @@ export default function AttendancePage() {
                 </div>
             </header>
 
-            {/* Summary Stat Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {statCards.map((c) => (
-                    <div
-                        key={c.label}
-                        className="flex items-center gap-4 rounded-2xl border border-[var(--color-line)] bg-white p-4 shadow-[var(--shadow-soft)]"
-                    >
-                        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${c.iconWrap}`}>
-                            {c.icon}
-                        </div>
-                        <div>
-                            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-muted)]">
-                                {c.label}
-                            </p>
-                            <p className={`text-xl font-bold ${c.valueClass}`}>{c.value}</p>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* Table Container */}
-            <div className="rounded-2xl border border-[var(--color-line)] bg-white shadow-[var(--shadow-soft)] overflow-hidden">
-                {/* Toolbar — row 1: title + primary action, row 2: filters + search */}
-                <div className="space-y-3 border-b border-[var(--color-line)] bg-slate-50/50 px-6 py-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-2">
-                            <h2 className="whitespace-nowrap text-base font-semibold text-[var(--color-ink)]">
-                                {tableTitle}
-                            </h2>
-                            <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
-                                {tableCount}
-                            </span>
-                        </div>
-
-                        {/* Import attendance from the filled-in DTR CSV (coordinators, Logs tab) */}
-                        {canImport && (
-                            <button
-                                type="button"
-                                onClick={() => setIsImportOpen(true)}
-                                title="Import paper DTRs from a CSV file"
-                                className="group inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--color-line)] bg-white pl-1.5 pr-3.5 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:border-[var(--color-accent)]/40 hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/30"
+                    {/* Summary Stat Cards */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        {statCards.map((c) => (
+                            <div
+                                key={c.label}
+                                className="flex items-center gap-4 rounded-2xl border border-[var(--color-line)] bg-white p-4 shadow-[var(--shadow-soft)]"
                             >
-                                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--color-accent)]/10 text-[var(--color-accent)] transition group-hover:bg-[var(--color-accent)] group-hover:text-white">
-                                    <FileUp size={13} />
-                                </span>
-                                Import DTR (CSV)
-                            </button>
-                        )}
+                                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${c.iconWrap}`}>
+                                    {c.icon}
+                                </div>
+                                <div>
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-muted)]">
+                                        {c.label}
+                                    </p>
+                                    <p className={`text-xl font-bold ${c.valueClass}`}>{c.value}</p>
+                                </div>
+                            </div>
+                        ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        {/* Range filter applies to Logs and Absences, not By Student */}
-                        {viewMode !== "summary" && (
-                            <div className="inline-flex rounded-xl border border-[var(--color-line)] bg-slate-100/70 p-0.5">
-                                {(["today", "week", "month", "custom"] as const).map((r) => (
+                    {/* Table Container */}
+                    <div className="rounded-2xl border border-[var(--color-line)] bg-white shadow-[var(--shadow-soft)] overflow-hidden">
+                        {/* Toolbar — row 1: title + primary action, row 2: filters + search */}
+                        <div className="space-y-3 border-b border-[var(--color-line)] bg-slate-50/50 px-6 py-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex min-w-0 items-center gap-2">
+                                    <h2 className="whitespace-nowrap text-base font-semibold text-[var(--color-ink)]">
+                                        {tableTitle}
+                                    </h2>
+                                    <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
+                                        {tableCount}
+                                    </span>
+                                </div>
+
+                                {/* Import attendance from the filled-in DTR CSV (coordinators, Logs tab) */}
+                                {canImport && (
                                     <button
-                                        key={r}
                                         type="button"
-                                        onClick={() => setRange(r)}
-                                        aria-pressed={range === r}
-                                        className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${range === r
-                                            ? "bg-white text-[var(--color-ink)] shadow-sm ring-1 ring-[var(--color-line)]"
-                                            : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-                                            }`}
+                                        onClick={() => setIsImportOpen(true)}
+                                        title="Import paper DTRs from a CSV file"
+                                        className="group inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--color-line)] bg-white pl-1.5 pr-3.5 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:border-[var(--color-accent)]/40 hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/30"
                                     >
-                                        {r === "today" ? "Today" : r === "week" ? "This Week" : r === "month" ? "This Month" : "Custom"}
+                                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--color-accent)]/10 text-[var(--color-accent)] transition group-hover:bg-[var(--color-accent)] group-hover:text-white">
+                                            <FileUp size={13} />
+                                        </span>
+                                        Import DTR (CSV)
                                     </button>
-                                ))}
+                                )}
                             </div>
-                        )}
 
-                        {/* Custom Date Inputs if Range = Custom (Logs and Absences) */}
-                        {isCustomRange && viewMode !== "summary" && (
-                            <div className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 text-xs">
-                                <Calendar size={13} className="shrink-0 text-[var(--color-muted)]" />
-                                <input
-                                    type="date"
-                                    value={dateFrom}
-                                    max={dateTo || undefined}
-                                    onChange={(e) => setDateFrom(e.target.value)}
-                                    className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
-                                    aria-label="Date From"
-                                />
-                                <span className="text-slate-400">→</span>
-                                <input
-                                    type="date"
-                                    value={dateTo}
-                                    min={dateFrom || undefined}
-                                    onChange={(e) => setDateTo(e.target.value)}
-                                    className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
-                                    aria-label="Date To"
-                                />
-                            </div>
-                        )}
-
-                        {/* Search Input */}
-                        <div className="relative w-full sm:ml-auto sm:w-64">
-                            <Search
-                                size={14}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]"
-                            />
-                            <input
-                                type="text"
-                                placeholder="Search student or ID…"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-white pl-8 pr-8 text-xs outline-none transition focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]/15"
-                            />
-                            {search && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearch("")}
-                                    aria-label="Clear search"
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                                >
-                                    <X size={13} />
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Table Content */}
-                {activeLoading ? (
-                    <div className="p-12 text-center text-xs text-[var(--color-muted)] animate-pulse">
-                        {isAbsenceView ? "Loading absence requests..." : "Loading attendance records..."}
-                    </div>
-                ) : activeError ? (
-                    <div className="p-12 text-center">
-                        <AlertCircle size={28} className="mx-auto text-rose-500 mb-2" />
-                        <p className="text-xs font-medium text-slate-700">
-                            {isAbsenceView ? "Failed to load absence requests." : "Failed to load attendance logs."}
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => activeRefetch()}
-                            className="mt-2 text-xs text-[var(--color-accent)] underline font-medium"
-                        >
-                            Try again
-                        </button>
-                    </div>
-                ) : activeEmpty ? (
-                    <div className="flex flex-col items-center px-6 py-14 text-center">
-                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-                            {isAbsenceView ? <CalendarX size={26} /> : <Clock size={26} />}
-                        </div>
-                        <p className="text-sm font-semibold text-[var(--color-ink)]">
-                            {search.trim()
-                                ? `No matches for “${search.trim()}”`
-                                : isAbsenceView
-                                    ? `No absence requests ${RANGE_PHRASE[range]}`
-                                    : `No attendance logged ${RANGE_PHRASE[range]}`}
-                        </p>
-                        <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--color-muted)]">
-                            {search.trim()
-                                ? "Check the spelling or student number, or clear the search."
-                                : isAbsenceView
-                                    ? "Interns haven't filed any absences for this period."
-                                    : canImport
-                                        ? "If interns used paper DTRs for this period, you can import them from a CSV."
-                                        : "Interns haven't punched in for this period yet."}
-                        </p>
-
-                        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                            {search.trim() ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearch("")}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-4 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:bg-slate-50"
-                                >
-                                    <X size={13} /> Clear search
-                                </button>
-                            ) : (
-                                <>
-                                    {canImport && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsImportOpen(true)}
-                                            className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-[var(--color-accent-hover)] hover:shadow-md active:translate-y-0"
-                                        >
-                                            <Upload size={14} /> Import from CSV
-                                        </button>
-                                    )}
-                                    {range === "today" && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setRange("week")}
-                                            className="inline-flex h-9 items-center gap-1 rounded-xl border border-[var(--color-line)] bg-white px-4 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:bg-slate-50"
-                                        >
-                                            View this week <ChevronRight size={13} />
-                                        </button>
-                                    )}
-                                </>
-                            )}
-                        </div>
-                    </div>
-                ) : isAbsenceView ? (
-                    /* ── Absences view ── */
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs text-[var(--color-muted)]">
-                            <thead className="bg-slate-50 text-[11px] uppercase font-semibold text-slate-600 border-b border-[var(--color-line)]">
-                                <tr>
-                                    <th className="px-6 py-3">Student</th>
-                                    <th className="px-6 py-3">Dept &amp; Section</th>
-                                    <th className="px-6 py-3">Absent On</th>
-                                    <th className="px-6 py-3">Reason</th>
-                                    <th className="px-6 py-3">Proof</th>
-                                    <th className="px-6 py-3">Status</th>
-                                    <th className="px-6 py-3 text-center">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
-                                {(absences ?? []).map((a) => (
-                                    <tr key={a.id} className="transition hover:bg-slate-50/70">
-                                        <td className="px-6 py-3.5">
-                                            <p className="font-semibold text-xs text-[var(--color-ink)]">
-                                                {a.student_name}
-                                            </p>
-                                            <p className="font-mono text-[11px] text-[var(--color-muted)]">
-                                                {a.student_number}
-                                            </p>
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                                    {a.course_code}
-                                                </span>
-                                                <span className="text-[11px] text-[var(--color-muted)]">
-                                                    {a.section_code}
-                                                </span>
-                                            </div>
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap font-medium">
-                                            <span className="inline-flex items-center gap-2">
-                                                {fmtAbsenceDate(a.absence_date)}
-                                                {unreadByAbsenceId.has(a.id) && (
-                                                    <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600 ring-1 ring-inset ring-rose-600/20">
-                                                        New
-                                                    </span>
-                                                )}
-                                            </span>
-                                        </td>
-
-                                        <td className="max-w-[240px] truncate px-6 py-3.5 text-[var(--color-muted)]">
-                                            {a.reason || "—"}
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap text-[11px]">
-                                            {a.proof_url ? "Attached" : (
-                                                <span className="italic text-slate-400">None</span>
-                                            )}
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap">
-                                            <span
-                                                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${a.status === "justified"
-                                                    ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-                                                    : "bg-amber-50 text-amber-700 ring-amber-600/20"
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                {/* Range filter applies to Logs and Absences, not By Student */}
+                                {viewMode !== "summary" && (
+                                    <div className="inline-flex rounded-xl border border-[var(--color-line)] bg-slate-100/70 p-0.5">
+                                        {(["today", "week", "month", "custom"] as const).map((r) => (
+                                            <button
+                                                key={r}
+                                                type="button"
+                                                onClick={() => setRange(r)}
+                                                aria-pressed={range === r}
+                                                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${range === r
+                                                    ? "bg-white text-[var(--color-ink)] shadow-sm ring-1 ring-[var(--color-line)]"
+                                                    : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
                                                     }`}
                                             >
-                                                {a.status === "justified" ? "Filed" : "Awaiting"}
-                                            </span>
-                                        </td>
-
-                                        <td className="px-6 py-3.5 text-center whitespace-nowrap">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setSelectedAbsence(a);
-                                                    const notificationId = unreadByAbsenceId.get(a.id);
-                                                    if (notificationId) markNotificationRead.mutate(notificationId);
-                                                }}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs transition hover:bg-slate-100 hover:text-[var(--color-accent)]"
-                                            >
-                                                <Eye size={13} />
-                                                View Record
+                                                {r === "today" ? "Today" : r === "week" ? "This Week" : r === "month" ? "This Month" : "Custom"}
                                             </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : showStudentTable ? (
-                    /* ── By Student view (also used for Week / Month in Logs) ── */
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs text-[var(--color-muted)]">
-                            <thead className="bg-slate-50 text-[11px] uppercase font-semibold text-slate-600 border-b border-[var(--color-line)]">
-                                <tr>
-                                    <th className="px-6 py-3">Student</th>
-                                    <th className="px-6 py-3">Dept &amp; Section</th>
-                                    <th className="px-6 py-3">
-                                        {viewMode === "summary" ? "Days Present (All Time)" : "Days Present"}
-                                    </th>
-                                    <th className="px-6 py-3">Sessions</th>
-                                    <th className="px-6 py-3">Total Hours</th>
-                                    <th className="px-6 py-3">Last Session</th>
-                                    <th className="px-6 py-3 text-center">Attendance</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
-                                {studentSummary.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="px-6 py-10 text-center text-xs text-[var(--color-muted)]">
-                                            No records found.
-                                        </td>
-                                    </tr>
-                                ) : studentSummary.map((s) => {
-                                    const latest = latestLogByStudent.get(s.student_id);
-                                    return (
-                                        <tr key={s.student_id} className="transition hover:bg-slate-50/70">
-                                            <td className="px-6 py-3.5">
-                                                <p className="font-semibold text-xs text-[var(--color-ink)]">{s.student_name}</p>
-                                                <p className="font-mono text-[11px] text-[var(--color-muted)]">{s.student_number}</p>
-                                            </td>
-                                            <td className="px-6 py-3.5 whitespace-nowrap">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{s.course_code}</span>
-                                                    <span className="text-[11px] text-[var(--color-muted)]">{s.section_code}</span>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-3.5">
-                                                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                                                    {s.days} {s.days === 1 ? "day" : "days"}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-3.5 font-semibold text-[var(--color-ink)]">{s.sessions}</td>
-                                            <td className="px-6 py-3.5 font-semibold text-emerald-700">{fmtDuration(s.total_minutes)}</td>
-                                            <td className="px-6 py-3.5 whitespace-nowrap">
-                                                {latest ? (
-                                                    <div>
-                                                        <p className="font-medium text-[var(--color-ink)] text-[11px]">{fmtDate(latest.time_in)}</p>
-                                                        <p className="text-[10px] text-[var(--color-muted)]">
-                                                            {fmtTime(latest.time_in)}
-                                                            {latest.time_out ? ` – ${fmtTime(latest.time_out)}` : (
-                                                                <span className="ml-1 text-amber-600 font-semibold">In Progress</span>
-                                                            )}
-                                                        </p>
-                                                    </div>
-                                                ) : "—"}
-                                            </td>
-                                            <td className="px-6 py-3.5 text-center whitespace-nowrap">
+                                        ))}
+                                    </div>
+                                )}
+
+                                {/* Custom Date Inputs if Range = Custom (Logs and Absences) */}
+                                {isCustomRange && viewMode !== "summary" && (
+                                    <div className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 text-xs">
+                                        <Calendar size={13} className="shrink-0 text-[var(--color-muted)]" />
+                                        <input
+                                            type="date"
+                                            value={dateFrom}
+                                            max={dateTo || undefined}
+                                            onChange={(e) => setDateFrom(e.target.value)}
+                                            className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
+                                            aria-label="Date From"
+                                        />
+                                        <span className="text-slate-400">→</span>
+                                        <input
+                                            type="date"
+                                            value={dateTo}
+                                            min={dateFrom || undefined}
+                                            onChange={(e) => setDateTo(e.target.value)}
+                                            className="bg-transparent text-xs text-[var(--color-ink)] outline-none"
+                                            aria-label="Date To"
+                                        />
+                                    </div>
+                                )}
+
+                                {/* Search Input */}
+                                <div className="relative w-full sm:ml-auto sm:w-64">
+                                    <Search
+                                        size={14}
+                                        className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]"
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="Search student or ID…"
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        className="h-9 w-full rounded-xl border border-[var(--color-line)] bg-white pl-8 pr-8 text-xs outline-none transition focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]/15"
+                                    />
+                                    {search && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearch("")}
+                                            aria-label="Clear search"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                        >
+                                            <X size={13} />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Table Content */}
+                        {activeLoading ? (
+                            <div className="p-12 text-center text-xs text-[var(--color-muted)] animate-pulse">
+                                {isAbsenceView ? "Loading absence requests..." : "Loading attendance records..."}
+                            </div>
+                        ) : activeError ? (
+                            <div className="p-12 text-center">
+                                <AlertCircle size={28} className="mx-auto text-rose-500 mb-2" />
+                                <p className="text-xs font-medium text-slate-700">
+                                    {isAbsenceView ? "Failed to load absence requests." : "Failed to load attendance logs."}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => activeRefetch()}
+                                    className="mt-2 text-xs text-[var(--color-accent)] underline font-medium"
+                                >
+                                    Try again
+                                </button>
+                            </div>
+                        ) : activeEmpty ? (
+                            <div className="flex flex-col items-center px-6 py-14 text-center">
+                                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                                    {isAbsenceView ? <CalendarX size={26} /> : <Clock size={26} />}
+                                </div>
+                                <p className="text-sm font-semibold text-[var(--color-ink)]">
+                                    {search.trim()
+                                        ? `No matches for “${search.trim()}”`
+                                        : isAbsenceView
+                                            ? `No absence requests ${RANGE_PHRASE[range]}`
+                                            : `No attendance logged ${RANGE_PHRASE[range]}`}
+                                </p>
+                                <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--color-muted)]">
+                                    {search.trim()
+                                        ? "Check the spelling or student number, or clear the search."
+                                        : isAbsenceView
+                                            ? "Interns haven't filed any absences for this period."
+                                            : canImport
+                                                ? "If interns used paper DTRs for this period, you can import them from a CSV."
+                                                : "Interns haven't punched in for this period yet."}
+                                </p>
+
+                                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                                    {search.trim() ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearch("")}
+                                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-4 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:bg-slate-50"
+                                        >
+                                            <X size={13} /> Clear search
+                                        </button>
+                                    ) : (
+                                        <>
+                                            {canImport && (
                                                 <button
                                                     type="button"
-                                                    onClick={() => setSelectedSummaryStudent(s)}
-                                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/5 px-3 py-1 text-[11px] font-semibold text-[var(--color-accent)] transition hover:bg-[var(--color-accent)] hover:text-white"
+                                                    onClick={() => setIsImportOpen(true)}
+                                                    className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-[var(--color-accent-hover)] hover:shadow-md active:translate-y-0"
                                                 >
-                                                    <Eye size={12} />
-                                                    View Attendance
-                                                    <ChevronRight size={11} />
+                                                    <Upload size={14} /> Import from CSV
                                                 </button>
-                                            </td>
+                                            )}
+                                            {range === "today" && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setRange("week")}
+                                                    className="inline-flex h-9 items-center gap-1 rounded-xl border border-[var(--color-line)] bg-white px-4 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:bg-slate-50"
+                                                >
+                                                    View this week <ChevronRight size={13} />
+                                                </button>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        ) : isAbsenceView ? (
+                            /* ── Absences view ── */
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs text-[var(--color-muted)]">
+                                    <thead className="bg-slate-50 text-[11px] uppercase font-semibold text-slate-600 border-b border-[var(--color-line)]">
+                                        <tr>
+                                            <th className="px-6 py-3">Student</th>
+                                            <th className="px-6 py-3">Dept &amp; Section</th>
+                                            <th className="px-6 py-3">Absent On</th>
+                                            <th className="px-6 py-3">Reason</th>
+                                            <th className="px-6 py-3">Proof</th>
+                                            <th className="px-6 py-3">Status</th>
+                                            <th className="px-6 py-3 text-center">Action</th>
                                         </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+                                    </thead>
+                                    <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
+                                        {(absences ?? []).map((a) => (
+                                            <tr key={a.id} className="transition hover:bg-slate-50/70">
+                                                <td className="px-6 py-3.5">
+                                                    <p className="font-semibold text-xs text-[var(--color-ink)]">
+                                                        {a.student_name}
+                                                    </p>
+                                                    <p className="font-mono text-[11px] text-[var(--color-muted)]">
+                                                        {a.student_number}
+                                                    </p>
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                                            {a.course_code}
+                                                        </span>
+                                                        <span className="text-[11px] text-[var(--color-muted)]">
+                                                            {a.section_code}
+                                                        </span>
+                                                    </div>
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap font-medium">
+                                                    <span className="inline-flex items-center gap-2">
+                                                        {fmtAbsenceDate(a.absence_date)}
+                                                        {unreadByAbsenceId.has(a.id) && (
+                                                            <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600 ring-1 ring-inset ring-rose-600/20">
+                                                                New
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                </td>
+
+                                                <td className="max-w-[240px] truncate px-6 py-3.5 text-[var(--color-muted)]">
+                                                    {a.reason || "—"}
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap text-[11px]">
+                                                    {a.proof_url ? "Attached" : (
+                                                        <span className="italic text-slate-400">None</span>
+                                                    )}
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap">
+                                                    <span
+                                                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${a.status === "justified"
+                                                            ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+                                                            : "bg-amber-50 text-amber-700 ring-amber-600/20"
+                                                            }`}
+                                                    >
+                                                        {a.status === "justified" ? "Filed" : "Awaiting"}
+                                                    </span>
+                                                </td>
+
+                                                <td className="px-6 py-3.5 text-center whitespace-nowrap">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedAbsence(a);
+                                                            const notificationId = unreadByAbsenceId.get(a.id);
+                                                            if (notificationId) markNotificationRead.mutate(notificationId);
+                                                        }}
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs transition hover:bg-slate-100 hover:text-[var(--color-accent)]"
+                                                    >
+                                                        <Eye size={13} />
+                                                        View Record
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : showStudentTable ? (
+                            /* ── By Student view (also used for Week / Month in Logs) ── */
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs text-[var(--color-muted)]">
+                                    <thead className="bg-slate-50 text-[11px] uppercase font-semibold text-slate-600 border-b border-[var(--color-line)]">
+                                        <tr>
+                                            <th className="px-6 py-3">Student</th>
+                                            <th className="px-6 py-3">Dept &amp; Section</th>
+                                            <th className="px-6 py-3">
+                                                {viewMode === "summary" ? "Days Present (All Time)" : "Days Present"}
+                                            </th>
+                                            <th className="px-6 py-3">Sessions</th>
+                                            <th className="px-6 py-3">Total Hours</th>
+                                            <th className="px-6 py-3">Last Session</th>
+                                            <th className="px-6 py-3 text-center">Attendance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
+                                        {studentSummary.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={7} className="px-6 py-10 text-center text-xs text-[var(--color-muted)]">
+                                                    No records found.
+                                                </td>
+                                            </tr>
+                                        ) : studentSummary.map((s) => {
+                                            const latest = latestLogByStudent.get(s.student_id);
+                                            return (
+                                                <tr key={s.student_id} className="transition hover:bg-slate-50/70">
+                                                    <td className="px-6 py-3.5">
+                                                        <p className="font-semibold text-xs text-[var(--color-ink)]">{s.student_name}</p>
+                                                        <p className="font-mono text-[11px] text-[var(--color-muted)]">{s.student_number}</p>
+                                                    </td>
+                                                    <td className="px-6 py-3.5 whitespace-nowrap">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{s.course_code}</span>
+                                                            <span className="text-[11px] text-[var(--color-muted)]">{s.section_code}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-3.5">
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                                                            {s.days} {s.days === 1 ? "day" : "days"}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-6 py-3.5 font-semibold text-[var(--color-ink)]">{s.sessions}</td>
+                                                    <td className="px-6 py-3.5 font-semibold text-emerald-700">{fmtDuration(s.total_minutes)}</td>
+                                                    <td className="px-6 py-3.5 whitespace-nowrap">
+                                                        {latest ? (
+                                                            <div>
+                                                                <p className="font-medium text-[var(--color-ink)] text-[11px]">{fmtDate(latest.time_in)}</p>
+                                                                <p className="text-[10px] text-[var(--color-muted)]">
+                                                                    {fmtTime(latest.time_in)}
+                                                                    {latest.time_out ? ` – ${fmtTime(latest.time_out)}` : (
+                                                                        <span className="ml-1 text-amber-600 font-semibold">In Progress</span>
+                                                                    )}
+                                                                </p>
+                                                            </div>
+                                                        ) : "—"}
+                                                    </td>
+                                                    <td className="px-6 py-3.5 text-center whitespace-nowrap">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSelectedSummaryStudent(s)}
+                                                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/5 px-3 py-1 text-[11px] font-semibold text-[var(--color-accent)] transition hover:bg-[var(--color-accent)] hover:text-white"
+                                                        >
+                                                            <Eye size={12} />
+                                                            View Attendance
+                                                            <ChevronRight size={11} />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            /* ── Logs view ── */
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs text-[var(--color-muted)]">
+                                    <thead className="bg-slate-50 text-[11px] uppercase font-semibold text-slate-600 border-b border-[var(--color-line)]">
+                                        <tr>
+                                            <th className="px-6 py-3">Student</th>
+                                            <th className="px-6 py-3">Dept &amp; Section</th>
+                                            <th className="px-6 py-3">Date</th>
+                                            <th className="px-6 py-3">Time In</th>
+                                            <th className="px-6 py-3">Arrival</th>
+                                            <th className="px-6 py-3">Break Out / In</th>
+                                            <th className="px-6 py-3">Time Out</th>
+                                            <th className="px-6 py-3">Duration</th>
+                                            <th className="px-6 py-3 text-center">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
+                                        {(logs ?? []).map((record) => (
+                                            <tr key={record.id} className="transition hover:bg-slate-50/70">
+                                                <td className="px-6 py-3.5">
+                                                    <p className="font-semibold text-xs text-[var(--color-ink)]">
+                                                        {record.student_name}
+                                                    </p>
+                                                    <p className="font-mono text-[11px] text-[var(--color-muted)]">
+                                                        {record.student_number}
+                                                    </p>
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                                            {record.course_code}
+                                                        </span>
+                                                        <span className="text-[11px] text-[var(--color-muted)]">
+                                                            {record.section_code}
+                                                        </span>
+                                                    </div>
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap font-medium">
+                                                    {fmtDate(record.time_in)}
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap font-medium text-slate-800">
+                                                    {fmtTime(record.time_in)}
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap">
+                                                    <SessionBadge value={record.session_period} />
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap text-[11px]">
+                                                    {record.break_out ? (
+                                                        <span>
+                                                            {fmtTime(record.break_out)} - {fmtTime(record.break_in)}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="italic text-slate-400">—</span>
+                                                    )}
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap font-medium">
+                                                    {record.time_out ? (
+                                                        <span className="text-slate-800">{fmtTime(record.time_out)}</span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
+                                                            In Progress
+                                                        </span>
+                                                    )}
+                                                </td>
+
+                                                <td className="px-6 py-3.5 whitespace-nowrap font-semibold">
+                                                    {fmtDuration(record.duration_minutes)}
+                                                </td>
+
+                                                <td className="px-6 py-3.5 text-center whitespace-nowrap">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedTimeLogId(record.id)}
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs transition hover:bg-slate-100 hover:text-[var(--color-accent)]"
+                                                    >
+                                                        <Eye size={13} />
+                                                        View Record
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
                     </div>
-                ) : (
-                    /* ── Logs view ── */
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs text-[var(--color-muted)]">
-                            <thead className="bg-slate-50 text-[11px] uppercase font-semibold text-slate-600 border-b border-[var(--color-line)]">
-                                <tr>
-                                    <th className="px-6 py-3">Student</th>
-                                    <th className="px-6 py-3">Dept &amp; Section</th>
-                                    <th className="px-6 py-3">Date</th>
-                                    <th className="px-6 py-3">Time In</th>
-                                    <th className="px-6 py-3">Arrival</th>
-                                    <th className="px-6 py-3">Break Out / In</th>
-                                    <th className="px-6 py-3">Time Out</th>
-                                    <th className="px-6 py-3">Duration</th>
-                                    <th className="px-6 py-3 text-center">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
-                                {(logs ?? []).map((record) => (
-                                    <tr key={record.id} className="transition hover:bg-slate-50/70">
-                                        <td className="px-6 py-3.5">
-                                            <p className="font-semibold text-xs text-[var(--color-ink)]">
-                                                {record.student_name}
-                                            </p>
-                                            <p className="font-mono text-[11px] text-[var(--color-muted)]">
-                                                {record.student_number}
-                                            </p>
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                                                    {record.course_code}
-                                                </span>
-                                                <span className="text-[11px] text-[var(--color-muted)]">
-                                                    {record.section_code}
-                                                </span>
-                                            </div>
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap font-medium">
-                                            {fmtDate(record.time_in)}
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap font-medium text-slate-800">
-                                            {fmtTime(record.time_in)}
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap">
-                                            <SessionBadge value={record.session_period} />
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap text-[11px]">
-                                            {record.break_out ? (
-                                                <span>
-                                                    {fmtTime(record.break_out)} - {fmtTime(record.break_in)}
-                                                </span>
-                                            ) : (
-                                                <span className="italic text-slate-400">—</span>
-                                            )}
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap font-medium">
-                                            {record.time_out ? (
-                                                <span className="text-slate-800">{fmtTime(record.time_out)}</span>
-                                            ) : (
-                                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                                                    In Progress
-                                                </span>
-                                            )}
-                                        </td>
-
-                                        <td className="px-6 py-3.5 whitespace-nowrap font-semibold">
-                                            {fmtDuration(record.duration_minutes)}
-                                        </td>
-
-                                        <td className="px-6 py-3.5 text-center whitespace-nowrap">
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedTimeLogId(record.id)}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs transition hover:bg-slate-100 hover:text-[var(--color-accent)]"
-                                            >
-                                                <Eye size={13} />
-                                                View Record
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
 
             {/* Student Attendance Detail Modal (z-40) — stays open behind a record you open from it */}
             {selectedSummaryStudent && (

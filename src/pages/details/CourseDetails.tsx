@@ -20,7 +20,7 @@ import { useAuth } from "@/lib/auth";
 import { toastMutationError, toastMutationSuccess } from "@/lib/mutationToast";
 import AddSectionModal, {
   type CoordinatorOption,
-} from "@/components/modal/AddSectionModal";
+} from "@/components/modal/post/AddSectionModal";
 import type { Program } from "@/types";
 
 function formatDate(dateStr: string | null) {

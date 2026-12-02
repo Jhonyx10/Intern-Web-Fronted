@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { sectionQueries } from "@/lib/queries/section";
 import { useAuth } from "@/lib/auth";
 import {
@@ -9,11 +9,14 @@ import {
   BookOpen,
   CalendarDays,
   Send,
+  Plus,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { SendEvaluationModal } from "@/components/modal/SendEvaluationModal";
+import { AddStudentModal } from "@/components/modal/post/AddStudentModal";
+import { useCreateStudent } from "@/lib/queries/students";
 import { useCurrentSchoolYear } from "@/lib/queries/school-year";
 import {
   useEvaluationTemplates,
@@ -130,6 +133,7 @@ function Pagination({
 export function CoordinatorSectionPage() {
   const { user, token } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [selectedSectionId, setSelectedSectionId] = useState<number | null>(
     null
   );
@@ -137,6 +141,7 @@ export function CoordinatorSectionPage() {
     null
   );
   const [showConfirm, setShowConfirm] = useState(false);
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
   const [page, setPage] = useState(1);
   const tabRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const [indicator, setIndicator] = useState<{
@@ -156,6 +161,7 @@ export function CoordinatorSectionPage() {
   const { mutate: bulkAssign, isPending } = useBulkAssignEvaluations(token);
   const { data: templates = [] } = useEvaluationTemplates(token);
   const { data: currentSchoolYear } = useCurrentSchoolYear();
+  const createStudent = useCreateStudent();
 
   useEffect(() => {
     if (sections && sections.length > 0 && !selectedSectionId) {
@@ -306,14 +312,25 @@ export function CoordinatorSectionPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setShowConfirm(true)}
-          type="button"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
-        >
-          <Send size={14} />
-          Send evaluation
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsAddStudentOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)]"
+          >
+            <Plus size={14} />
+            Enroll student
+          </button>
+
+          <button
+            onClick={() => setShowConfirm(true)}
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          >
+            <Send size={14} />
+            Send evaluation
+          </button>
+        </div>
       </header>
 
       {/* Section switcher with sliding indicator */}
@@ -560,12 +577,51 @@ export function CoordinatorSectionPage() {
               )}
             </>
           ) : (
-            <div className="p-14 text-center text-sm text-[var(--color-muted)]">
+            <div className="flex flex-col items-center gap-3 p-14 text-center text-sm text-[var(--color-muted)]">
               No students are currently enrolled in this section.
+              <button
+                type="button"
+                onClick={() => setIsAddStudentOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
+              >
+                <Plus size={13} /> Enroll student
+              </button>
             </div>
           )}
         </div>
       </div>
+
+      <AddStudentModal
+        open={isAddStudentOpen}
+        sectionId={String(currentSection.id)}
+        sectionName={`${currentSection.name}${currentSection.code ? ` (${currentSection.code})` : ""}`}
+        onClose={() => setIsAddStudentOpen(false)}
+        onAddSingle={(student) => {
+          createStudent.mutate(
+            {
+              student_number: student.student_number,
+              first_name: student.first_name,
+              middle_name: student.middle_name,
+              last_name: student.last_name,
+              email: student.email,
+              contact_number: student.contact_number,
+              gender: student.gender,
+              // always the section tab the coordinator has selected
+              section_id: currentSection.id,
+              is_active: true,
+            },
+            {
+              onSuccess: () => {
+                // refresh the roster and stats for the coordinator's sections
+                queryClient.invalidateQueries({
+                  queryKey: sectionQueries.coordinatorSections(token!).queryKey,
+                });
+              },
+            }
+          );
+        }}
+      />
+
       <SendEvaluationModal
         isOpen={showConfirm}
         isSending={isPending}

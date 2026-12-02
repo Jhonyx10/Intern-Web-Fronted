@@ -46,10 +46,10 @@ import {
     MousePointerClick,
     Check,
 } from 'lucide-react'
-import AssignStudentModal from '@/components/modal/AssignStudentModal'
-import AddSupervisorModal from '@/components/modal/AddSupervisorModal'
-import CompanyScheduleModal from '@/components/modal/CompanyScheduleModal'
-import { DeploymentHistoryModal } from '@/components/modal/CompanyDeploymentModal'
+import AssignStudentModal from '@/components/modal/assignments/AssignStudentModal'
+import AddSupervisorModal from '@/components/modal/post/AddSupervisorModal'
+import CompanyScheduleModal from '@/components/modal/company/CompanyScheduleModal'
+import { DeploymentHistoryModal } from '@/components/modal/company/CompanyDeploymentModal'
 import { useAuth } from '@/lib/auth'
 import { LocationEditorMap, type LocationEdit } from '@/components/LocationEditorMap'
 import { exportBlankDTRTemplateCSV, exportBlankDTRTemplatePDF } from '@/lib/exportDtr'

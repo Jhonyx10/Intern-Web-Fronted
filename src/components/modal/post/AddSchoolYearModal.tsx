@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
-import { backdropVariants, panelVariants } from "./ModalVariant";
+import { backdropVariants, panelVariants } from "../ModalVariant";
 
 type SchoolYearInitialData = {
   name: string;

@@ -23,8 +23,8 @@ import {
 } from "@/lib/queries/evaluation";
 import { useAuth } from "@/lib/auth";
 import { useCurrentSchoolYear } from "@/lib/queries/school-year";
-import { EvaluationPreviewModal } from "@/components/modal/EvaluationPreviewModal";
-import { EvaluationYearTemplatesModal } from "@/components/modal/EvaluationYearTemplatesModal";
+import { EvaluationPreviewModal } from "@/components/modal/previews/EvaluationPreviewModal";
+import { EvaluationYearTemplatesModal } from "@/components/modal/previews/EvaluationYearTemplatesModal";
 
 type QuickFilter = "all" | "editable" | "locked";
 type StatusFilter = "all" | "active" | "inactive";

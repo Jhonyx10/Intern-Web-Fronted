@@ -5,8 +5,8 @@ import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query-keys'
 import { apiRequest } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { backdropVariants, panelVariants } from './ModalVariant'
-import type { CourseMajorOption, CourseOption, CoordinatorOption } from './AddSectionModal'
+import { backdropVariants, panelVariants } from '../ModalVariant'
+import type { CourseMajorOption, CourseOption, CoordinatorOption } from '../post/AddSectionModal'
 
 type SectionSnapshot = {
     name: string

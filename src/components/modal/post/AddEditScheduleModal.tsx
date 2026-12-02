@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Calendar } from 'lucide-react'
-import { backdropVariants, panelVariants } from './ModalVariant'
+import { backdropVariants, panelVariants } from '../ModalVariant'
 import type { CompanyScheduleData, ScheduleInput } from '@/lib/queries/supervisor'
 
 // "12:00:00" -> "12:00" (time columns come back with seconds)

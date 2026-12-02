@@ -31,11 +31,11 @@ import {
     type InternDocumentProgress,
 } from "@/lib/queries/documents";
 import { useCurrentSchoolYear } from "@/lib/queries/school-year";
-import { DocumentPreviewModal } from "@/components/modal/DocumentPreviewModal";
+import { DocumentPreviewModal } from "@/components/modal/previews/DocumentPreviewModal";
 import {
     DocumentHistoryModal,
     type SchoolYear,
-} from "@/components/modal/DocumentHistoryModal";
+} from "@/components/modal/documents/DocumentHistoryModal";
 
 // Shape of a requirement returned by GET /courses/{id}/document-requirements
 type CourseRequirement = {

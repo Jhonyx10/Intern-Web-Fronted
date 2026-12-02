@@ -20,7 +20,7 @@ import {
   type TimeLogTaskPhoto,
 } from "@/lib/queries/timelogs";
 import { useAuth } from "@/lib/auth";
-import { FaceVerificationModal } from "@/components/modal/FaceVerificationModal";
+import { FaceVerificationModal } from "@/components/modal/previews/FaceVerificationModal";
 
 // Task photos are served from Laravel's public storage disk
 // (php artisan storage:link), which lives on the API host — not

@@ -17,8 +17,8 @@ import { queryKeys } from "@/lib/query-keys";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { toastMutationError, toastMutationSuccess } from "@/lib/mutationToast";
-import AddSchoolYearModal from "@/components/modal/AddSchoolYearModal";
-import SchoolYearSettingsModal from "@/components/modal/SchoolYearSettingsModal";
+import AddSchoolYearModal from "@/components/modal/post/AddSchoolYearModal";
+import SchoolYearSettingsModal from "@/components/modal/settings/SchoolYearSettingsModal";
 
 type SchoolYearData = {
   id: number;
@@ -492,16 +492,16 @@ const SchoolYearPage = () => {
               type="button"
               onClick={() => setView(key)}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${active
-                  ? "bg-[var(--color-accent)] text-white shadow-sm"
-                  : "text-[var(--color-muted)] hover:bg-slate-50"
+                ? "bg-[var(--color-accent)] text-white shadow-sm"
+                : "text-[var(--color-muted)] hover:bg-slate-50"
                 }`}
             >
               <Icon size={14} />
               {label}
               <span
                 className={`rounded-full px-1.5 text-[11px] font-semibold ${active
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-100 text-[var(--color-muted)]"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-[var(--color-muted)]"
                   }`}
               >
                 {count}

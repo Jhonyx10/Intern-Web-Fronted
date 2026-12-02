@@ -7,7 +7,7 @@ import { queryKeys } from '@/lib/query-keys'
 import { apiRequest } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { toastMutationError, toastMutationSuccess } from '@/lib/mutationToast'
-import { AddCoordinatorModal } from '@/components/modal/AddCoordinatorModal'
+import { AddCoordinatorModal } from '@/components/modal/post/AddCoordinatorModal'
 
 type CoordinatorStatus = 'active' | 'invited'
 

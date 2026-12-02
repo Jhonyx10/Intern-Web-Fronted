@@ -32,12 +32,12 @@ import { useAuth } from "@/lib/auth";
 import { apiRequest } from "@/lib/api";
 import { toastMutationError, toastMutationSuccess } from "@/lib/mutationToast";
 import { RemoveInternModal } from "@/components/modal/RemoveInternModal";
-import { SupervisorTimeLogModal } from "@/components/modal/SupervisorTimeLogModal";
+import { SupervisorTimeLogModal } from "@/components/modal/attendance/SupervisorTimeLogModal";
 import {
   UpdateTimeOutModal,
   type TimeLogEditInput,
-} from "@/components/modal/UpdateTimeOutModal";
-import { AbsenceViewModal } from "@/components/modal/AbsenceViewModal";
+} from "@/components/modal/edit/UpdateTimeOutModal";
+import { AbsenceViewModal } from "@/components/modal/attendance/AbsenceViewModal";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 

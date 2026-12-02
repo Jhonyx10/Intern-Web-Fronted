@@ -51,14 +51,14 @@ import {
 } from "@/lib/WeeklyReportRows";
 import ExportWeeklyReportModal, {
   type WeeklyReportExportInput,
-} from "@/components/modal/ExportWeeklyReportModal";
-import WeeklyReportPreviewModal from "@/components/modal/WeeklyReportPreviewModal";
+} from "@/components/modal/exports/ExportWeeklyReportModal";
+import WeeklyReportPreviewModal from "@/components/modal/previews/WeeklyReportPreviewModal";
 import { useTheme } from "@/context/ThemeContext";
 import OCCLOGO from "@/assets/OCC logo.webp";
-import { DocumentPreviewModal } from "@/components/modal/DocumentPreviewModal";
-import { TimeLogDetails } from "@/components/modal/TimeLogDetails";
-import { GeofenceExcursionDetailsModal } from "@/components/modal/GeofenceExcursionDetailsModal";
-import { ExportDTRModal } from "@/components/modal/ExportDtrModal";
+import { DocumentPreviewModal } from "@/components/modal/previews/DocumentPreviewModal";
+import { TimeLogDetails } from "@/components/modal/attendance/TimeLogDetails";
+import { GeofenceExcursionDetailsModal } from "@/components/modal/previews/GeofenceExcursionDetailsModal";
+import { ExportDTRModal } from "@/components/modal/exports/ExportDtrModal";
 import { TimeLogToolbar } from "@/components/TimeLogToolbar";
 import { SessionBadge } from "@/components/SessionBadge";
 import { useUpdateDocumentStatus } from "@/lib/queries/documents";
@@ -1370,8 +1370,8 @@ export function StudentDetailsPage() {
                               type="button"
                               onClick={() => setTimeLogPage(p as number)}
                               className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-sm transition ${p === timeLogPage
-                                  ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-white"
-                                  : "border-[var(--color-line)] bg-white text-[var(--color-ink)] hover:bg-slate-50"
+                                ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-white"
+                                : "border-[var(--color-line)] bg-white text-[var(--color-ink)] hover:bg-slate-50"
                                 }`}
                             >
                               {p}

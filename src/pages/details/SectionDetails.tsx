@@ -6,10 +6,10 @@ import { queryKeys } from "@/lib/query-keys";
 import { useParams, useNavigate } from "react-router-dom";
 import { Loader2, GraduationCap, User, CalendarDays, BadgeCheck, Plus, Eye, Pencil, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { AddStudentModal } from "@/components/modal/AddStudentModal";
+import { AddStudentModal } from "@/components/modal/post/AddStudentModal";
 import { useCreateStudent } from "@/lib/queries/students";
 import type { Section } from "@/types";
-import EditSectionModal from "@/components/modal/EditSectionModal";
+import EditSectionModal from "@/components/modal/edit/EditSectionModal";
 import Pagination from "@/components/Pagination";
 import { toastMutationError, toastMutationSuccess } from "@/lib/mutationToast";
 

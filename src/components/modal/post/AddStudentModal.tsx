@@ -9,6 +9,7 @@ import {
   Download,
   AlertCircle,
   CheckCircle2,
+  BookOpen,
 } from 'lucide-react'
 import { useImportStudents, useDownloadTemplate } from '@/lib/queries/students'
 import { useToast } from '@/components/Toaster'
@@ -31,6 +32,7 @@ type ParsedRow = NewStudent & { rowIndex: number; error?: string }
 type AddStudentModalProps = {
   open: boolean
   sectionId: number | string
+  sectionName?: string
   onClose: () => void
   onAddSingle: (student: NewStudent) => void
 }
@@ -150,7 +152,7 @@ function parseRows(json: Record<string, unknown>[], sectionId: number | string):
   })
 }
 
-export function AddStudentModal({ open, sectionId, onClose, onAddSingle }: AddStudentModalProps) {
+export function AddStudentModal({ open, sectionId, sectionName, onClose, onAddSingle }: AddStudentModalProps) {
   const { addToast } = useToast()
   const [mode, setMode] = useState<AddMode>('single')
   const [firstName, setFirstName] = useState('')
@@ -355,6 +357,16 @@ export function AddStudentModal({ open, sectionId, onClose, onAddSingle }: AddSt
                 style={{ left: mode === 'single' ? 4 : '50%' }}
               />
             </div>
+
+            {sectionName ? (
+              <div className="mx-5 mt-3 flex items-center gap-2.5 rounded-xl border border-[var(--color-accent)]/20 bg-[var(--color-accent-soft)] px-3.5 py-2.5">
+                <BookOpen size={15} className="shrink-0 text-[var(--color-accent)]" />
+                <p className="min-w-0 text-xs text-[var(--color-muted)]">
+                  Enrolling into{' '}
+                  <span className="font-semibold text-[var(--color-accent)]">{sectionName}</span>
+                </p>
+              </div>
+            ) : null}
 
             <div className="flex-1 overflow-y-auto px-5 py-4">
               <AnimatePresence mode="wait">

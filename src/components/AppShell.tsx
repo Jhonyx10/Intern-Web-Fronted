@@ -22,6 +22,7 @@ import {
   GraduationCap,
   ShieldCheck,
   BarChart3,
+  MapPin,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { apiRequest } from '@/lib/api'
@@ -196,6 +197,14 @@ const navItems: NavItem[] = [
     roles: ["dean", "coordinator"],
   },
   {
+    to: "/site-visits",
+    label: "Site Visits",
+    end: true,
+    icon: MapPin,
+    section: 'internship',
+    roles: ["dean", "coordinator"],
+  },
+  {
     to: "/supervisor/attendance",
     label: "Attendance",
     end: true,
@@ -252,6 +261,7 @@ const pageTitles: Array<{ path: string; title: string; end?: boolean }> = [
   { path: "/supervisor/company-info", title: "Company Info", end: true },
   { path: "/supervisor/interns", title: "Interns", end: true },
   { path: "/supervisor/attendance", title: "Attendance", end: true },
+  { path: "/site-visits", title: "Site Visits", end: true },
   { path: "/supervisor/reports", title: "Intern Reports", end: true },
   { path: "/settings", title: "Account & Department Settings", end: true },
   {

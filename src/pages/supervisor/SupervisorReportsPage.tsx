@@ -9,7 +9,7 @@ import {
 } from "@/lib/queries/supervisor";
 import { buildTablePDF, type ExportTable } from "@/lib/table-export";
 import { loadPdfBranding } from "@/lib/pdf-branding";
-import { usePdfPreview } from "@/components/modal/PdfPreviewModal";
+import { usePdfPreview } from "@/components/modal/previews/PdfPreviewModal";
 import OCCLOGO from "@/assets/OCC logo.webp";
 import {
     CsvPreviewModal,

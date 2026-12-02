@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Briefcase } from 'lucide-react'
-import { backdropVariants, panelVariants } from './ModalVariant'
+import { backdropVariants, panelVariants } from '../ModalVariant'
 
 export type SupervisorFormData = {
     first_name: string

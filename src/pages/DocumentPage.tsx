@@ -25,9 +25,9 @@ import {
 } from "@/lib/queries/documents";
 import { useCourses } from "@/lib/queries/courses";
 import { useCurrentSchoolYear } from "@/lib/queries/school-year";
-import { CreateRequirementModal } from "@/components/modal/CreateRequirementModal";
-import { AssignRequirementsModal } from "@/components/modal/AssignRequirementsModal";
-import { CommonDocumentsModal } from "@/components/modal/CommonDocumentsModal";
+import { CreateRequirementModal } from "@/components/modal/post/CreateRequirementModal";
+import { AssignRequirementsModal } from "@/pages/details/AssignRequirementsModal";
+import { CommonDocumentsModal } from "@/components/modal/cards/CommonDocumentsModal";
 import { DepartmentRequirementCards } from "@/components/cards/DepartmentRequirementCard";
 import { FilterDropdown, type FilterOption } from "@/components/ui/FilterDropDown";
 import type { Program } from "@/types";
@@ -165,8 +165,7 @@ export default function DocumentPage() {
     if (!fromId || !activeSchoolYearId) return;
     const from = schoolYears?.find((sy) => sy.id === fromId);
     const ok = window.confirm(
-      `Copy all requirements from S.Y. ${from?.name ?? ""} into S.Y. ${
-        activeSchoolYear?.name ?? ""
+      `Copy all requirements from S.Y. ${from?.name ?? ""} into S.Y. ${activeSchoolYear?.name ?? ""
       }?`
     );
     if (!ok) return;

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query-keys'
 import { apiRequest } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { backdropVariants, panelVariants } from './ModalVariant'
+import { backdropVariants, panelVariants } from '../ModalVariant'
 
 export type CourseMajorOption = {
     id: number

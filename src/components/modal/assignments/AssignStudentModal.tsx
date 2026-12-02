@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Search } from 'lucide-react'
-import { backdropVariants, panelVariants } from './ModalVariant'
+import { backdropVariants, panelVariants } from '../ModalVariant'
 import { useStudents } from '@/lib/queries/students'
 
 export default function AssignStudentModal({
