@@ -8,7 +8,7 @@ import ReportsCategoryPage from "./ReportsCategoryPage";
 export function AnnualReportsPage() {
     const { user } = useAuth();
 
-    if (user?.role?.name !== "dean") {
+    if (user?.role?.name !== "coordinator") {
         return <Navigate to="/reports/attendance" replace />;
     }
 
