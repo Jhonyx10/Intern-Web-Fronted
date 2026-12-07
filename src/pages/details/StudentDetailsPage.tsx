@@ -615,7 +615,7 @@ export function StudentDetailsPage() {
       <div className="rounded-2xl border border-[var(--color-line)] bg-white p-6 shadow-[var(--shadow-soft)] space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)] text-xl font-bold text-[var(--color-accent)] shadow-inner">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)] text-xl font-bold text-[var(--color-accent)] shadow-inner sm:h-16 sm:w-16">
               {student.first_name[0]}
               {student.last_name[0]}
             </div>
@@ -727,7 +727,7 @@ export function StudentDetailsPage() {
 
         {/* Progress Bar */}
         <div className="border-t border-[var(--color-line)] pt-4">
-          <div className="flex items-center justify-between text-xs mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
             <span className="font-semibold text-[var(--color-ink)]">
               OJT Hours Rendered
             </span>
@@ -1317,7 +1317,7 @@ export function StudentDetailsPage() {
                 </div>
                 {/* Pagination */}
                 {timeLogTotalPages > 1 && (
-                  <div className="flex items-center justify-between border-t border-[var(--color-line)] px-4 py-3">
+                  <div className="flex flex-col gap-3 border-t border-[var(--color-line)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-[var(--color-muted)]">
                       Page{" "}
                       <span className="font-semibold text-[var(--color-ink)]">
@@ -1326,7 +1326,7 @@ export function StudentDetailsPage() {
                       of {timeLogTotalPages} &middot;{" "}
                       {filteredTimeLogs.length} entries
                     </p>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         disabled={timeLogPage === 1}

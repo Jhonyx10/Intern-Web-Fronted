@@ -555,7 +555,7 @@ export function CompanyDetailsPage() {
                                             animate={{ opacity: 1, scale: 1, y: 0 }}
                                             exit={{ opacity: 0, scale: 0.95, y: 6 }}
                                             transition={{ duration: 0.15 }}
-                                            className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-[var(--color-line)] bg-white p-1.5 shadow-lg"
+                                            className="absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--color-line)] bg-white p-1.5 shadow-lg"
                                         >
                                             {canAddSupervisor && (
                                                 <button
@@ -734,7 +734,7 @@ export function CompanyDetailsPage() {
 
                         {/* No pin yet: say so on the map itself */}
                         {!hasLocation && (
-                            <div className="absolute inset-0 z-10 grid place-items-center bg-white/60 backdrop-blur-[1px]">
+                            <div className="absolute inset-0 z-10 grid place-items-center bg-white/60 p-4 backdrop-blur-[1px]">
                                 <div className="flex max-w-xs flex-col items-center gap-2 rounded-2xl border border-[var(--color-line)] bg-white px-6 py-5 text-center shadow-lg">
                                     <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-[var(--color-muted)]">
                                         <MapPin size={18} />
@@ -757,7 +757,7 @@ export function CompanyDetailsPage() {
 
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
                 {/* ── Main column: tabbed lists ───────────────────── */}
-                <div className="space-y-4">
+                <div className="min-w-0 space-y-4">
                     <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-[var(--color-line)]">
                         {tabs.map((t) => {
                             const selected = activeTab === t.key

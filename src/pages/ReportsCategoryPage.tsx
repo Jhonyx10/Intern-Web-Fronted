@@ -79,6 +79,7 @@ import { loadPdfBranding, type PdfScope } from "@/lib/pdf-branding";
 import { usePdfPreview } from "@/components/modal/previews/PdfPreviewModal";
 import { useTheme } from "@/context/ThemeContext";
 import OCCLOGO from "@/assets/OCC logo.webp";
+import AnnualReportsPage from "./AnnualReportsPage";
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -622,7 +623,7 @@ export function CsvPreviewModal({ table, onClose }: { table: ExportTable | null;
 }
 
 export const selectClass =
-    "rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]";
+    "max-w-full rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]";
 
 export const outlineBtn =
     "inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--color-ink)] shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
@@ -1297,19 +1298,19 @@ function SippForm({
 
     return (
         <div className="overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white shadow-[var(--shadow-soft)]">
-            <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] bg-slate-50/50 px-6 py-4">
+            <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] bg-slate-50/50 px-4 py-4 sm:px-6">
                 <input
                     type="text"
                     value={data.academicYear}
                     onChange={(e) => set("academicYear", e.target.value)}
                     placeholder="2025-2026"
                     aria-label="Academic year"
-                    className="w-28 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
+                    className="w-full rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] sm:w-28"
                 />
                 <select
                     value={data.semester}
                     onChange={(e) => set("semester", e.target.value)}
-                    className={selectClass}
+                    className={`${selectClass} w-full sm:w-auto`}
                     aria-label="Semester"
                 >
                     <option>First Semester</option>
@@ -1322,33 +1323,35 @@ function SippForm({
                     onChange={(e) => set("degreeProgram", e.target.value)}
                     placeholder="Degree program, e.g. Bachelor of Science in Information Technology"
                     aria-label="Degree program"
-                    className="min-w-[260px] flex-1 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
+                    className="w-full min-w-0 flex-1 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs outline-none focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] sm:min-w-[240px]"
                 />
-                <button
-                    type="button"
-                    onClick={() => {
-                        if (window.confirm("Clear the issues, solutions and recommendations?")) onClear();
-                    }}
-                    disabled={!data.issues && !data.solutions && !data.recommendations}
-                    className={`${outlineBtn} ml-auto`}
-                >
-                    <Trash2 size={13} />
-                    Clear text
-                </button>
-                <button type="button" onClick={onPreview} className={solidBtn}>
-                    <FileText size={13} />
-                    PDF
-                </button>
+                <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:ml-auto sm:w-auto">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (window.confirm("Clear the issues, solutions and recommendations?")) onClear();
+                        }}
+                        disabled={!data.issues && !data.solutions && !data.recommendations}
+                        className={outlineBtn}
+                    >
+                        <Trash2 size={13} />
+                        Clear text
+                    </button>
+                    <button type="button" onClick={onPreview} className={solidBtn}>
+                        <FileText size={13} />
+                        PDF
+                    </button>
+                </div>
             </div>
 
-            <div className="flex items-center gap-2 border-b border-[var(--color-line)] px-6 py-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-line)] px-4 py-3 sm:px-6">
                 <h2 className="text-base font-semibold text-[var(--color-ink)]">SIPP annual report</h2>
-                <span className="truncate text-xs text-[var(--color-muted)]">
+                <span className="min-w-0 text-xs text-[var(--color-muted)]">
                     Annual report in the implementation of the Student Internship Program in the Philippines
                 </span>
             </div>
 
-            <div className="space-y-6 p-6">
+            <div className="space-y-6 p-4 sm:p-6">
                 <div className="grid gap-4 lg:grid-cols-3">
                     {columns.map((c) => (
                         <label key={c.key} className="block">
@@ -1381,7 +1384,7 @@ function SippForm({
                         </div>
                         <div className="space-y-2">
                             {data.preparedBy.map((p, i) => (
-                                <div key={i} className="flex items-center gap-2">
+                                <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                     <input
                                         type="text"
                                         value={p.name}
@@ -1390,27 +1393,29 @@ function SippForm({
                                         aria-label={`Prepared by ${i + 1} name`}
                                         className={fieldClass}
                                     />
-                                    <input
-                                        type="text"
-                                        value={p.title}
-                                        onChange={(e) => setPrepared(i, { title: e.target.value })}
-                                        placeholder="Title"
-                                        aria-label={`Prepared by ${i + 1} title`}
-                                        className={`${fieldClass} max-w-[170px]`}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            set(
-                                                "preparedBy",
-                                                data.preparedBy.filter((_, idx) => idx !== i)
-                                            )
-                                        }
-                                        aria-label="Remove"
-                                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                                    >
-                                        <Trash2 size={14} />
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="text"
+                                            value={p.title}
+                                            onChange={(e) => setPrepared(i, { title: e.target.value })}
+                                            placeholder="Title"
+                                            aria-label={`Prepared by ${i + 1} title`}
+                                            className={`${fieldClass} sm:max-w-[170px]`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                set(
+                                                    "preparedBy",
+                                                    data.preparedBy.filter((_, idx) => idx !== i)
+                                                )
+                                            }
+                                            aria-label="Remove"
+                                            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                                        >
+                                            <Trash2 size={14} />
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -1418,7 +1423,7 @@ function SippForm({
 
                     <div>
                         <p className="mb-2 text-xs font-semibold text-[var(--color-ink)]">Certified correct</p>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                             <input
                                 type="text"
                                 value={data.certifiedBy.name}
@@ -1433,7 +1438,7 @@ function SippForm({
                                 onChange={(e) => set("certifiedBy", { ...data.certifiedBy, title: e.target.value })}
                                 placeholder="Title (optional)"
                                 aria-label="Certified by title"
-                                className={`${fieldClass} max-w-[170px]`}
+                                className={`${fieldClass} sm:max-w-[170px]`}
                             />
                         </div>
                         <p className="mt-1.5 text-[11px] text-[var(--color-muted)]">
@@ -1448,7 +1453,7 @@ function SippForm({
 
 /* ─────────────────────────── page ─────────────────────────── */
 
-export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
+function CategoryReports({ group }: { group: ReportGroup }) {
     const { token, user } = useAuth();
     const { logoUrl } = useTheme();
     const { show, modal } = usePdfPreview("Report preview");
@@ -1818,7 +1823,7 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
             ) : (
                 <div className="overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white shadow-[var(--shadow-soft)]">
                     {/* Filter bar */}
-                    <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] bg-slate-50/50 px-6 py-4">
+                    <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] bg-slate-50/50 px-4 py-4 sm:px-6">
                         {/* Super admin only: everyone else is fixed to their own course / sections */}
                         {options?.can_filter_course && (
                             <select
@@ -1829,7 +1834,7 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                                     setSectionId("");
                                     setCompanyId("");
                                 }}
-                                className={selectClass}
+                                className={`${selectClass} w-full sm:w-auto`}
                             >
                                 <option value="">All departments</option>
                                 {options.courses.map((c) => (
@@ -1840,7 +1845,7 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                             </select>
                         )}
 
-                        <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className={selectClass}>
+                        <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className={`${selectClass} w-full sm:w-auto`}>
                             <option value="">All sections</option>
                             {options?.sections.map((s) => (
                                 <option key={s.id} value={s.id}>
@@ -1850,7 +1855,7 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                             ))}
                         </select>
 
-                        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={selectClass}>
+                        <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={`${selectClass} w-full sm:w-auto`}>
                             <option value="">All companies</option>
                             {options?.companies.map((c) => (
                                 <option key={c.id} value={c.id}>
@@ -1860,8 +1865,8 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                         </select>
 
                         {def.usesDates && (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <div className="flex items-center rounded-xl border border-[var(--color-line)] bg-white p-1 shadow-sm">
+                            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                                <div className="flex flex-wrap items-center rounded-xl border border-[var(--color-line)] bg-white p-1 shadow-sm">
                                     {[
                                         { label: "This month", get: thisMonth },
                                         { label: "Last month", get: lastMonth },
@@ -1880,7 +1885,7 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                                         </button>
                                     ))}
                                 </div>
-                                <div className="flex items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1 text-xs">
+                                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs sm:py-1">
                                     <input
                                         type="date"
                                         value={dateFrom}
@@ -1902,14 +1907,14 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                             </div>
                         )}
 
-                        <div className="relative">
+                        <div className="relative w-full sm:w-52">
                             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]" />
                             <input
                                 type="text"
                                 placeholder="Search student or ID..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                className="w-52 rounded-xl border border-[var(--color-line)] bg-white py-1.5 pl-8 pr-8 text-xs outline-none transition focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
+                                className="w-full rounded-xl border border-[var(--color-line)] bg-white py-1.5 pl-8 pr-8 text-xs outline-none transition focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
                             />
                             {search && (
                                 <button
@@ -1993,7 +1998,7 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                         )}
 
                         {/* Export actions: every button opens a preview with its own Download */}
-                        <div className="ml-auto flex items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:ml-auto sm:w-auto">
                             {reportKey === "dtr" ? (
                                 <button
                                     type="button"
@@ -2030,12 +2035,12 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
                     </div>
 
                     {/* Title row */}
-                    <div className="flex items-center gap-2 border-b border-[var(--color-line)] px-6 py-3">
+                    <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-line)] px-4 py-3 sm:px-6">
                         <h2 className="text-base font-semibold text-[var(--color-ink)]">{def.title}</h2>
                         <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-semibold text-slate-700">
                             {rows.length}
                         </span>
-                        <span className="ml-2 truncate text-xs text-[var(--color-muted)]">{subtitle}</span>
+                        <span className="w-full text-xs text-[var(--color-muted)] sm:ml-2 sm:w-auto sm:truncate">{subtitle}</span>
                     </div>
 
                     {/* Body */}
@@ -2147,4 +2152,8 @@ export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
             <CsvPreviewModal table={csvPreview} onClose={() => setCsvPreview(null)} />
         </section>
     );
+}
+
+export default function ReportsCategoryPage({ group }: { group: ReportGroup }) {
+    return group === "Annual" ? <AnnualReportsPage /> : <CategoryReports group={group} />;
 }

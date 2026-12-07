@@ -56,7 +56,7 @@ export function TimeLogToolbar({
   };
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
       {/* View switcher */}
       <div
         role="tablist"
@@ -119,7 +119,7 @@ export function TimeLogToolbar({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.98 }}
               transition={{ duration: 0.12 }}
-              className="absolute right-0 z-30 mt-2 w-72 origin-top-right rounded-2xl border border-[var(--color-line)] bg-white p-1.5 shadow-xl ring-1 ring-black/5"
+              className="absolute left-0 z-30 mt-2 w-72 max-w-[calc(100vw-2rem)] origin-top-left rounded-2xl border border-[var(--color-line)] bg-white p-1.5 shadow-xl ring-1 ring-black/5 sm:left-auto sm:right-0 sm:origin-top-right"
             >
               <MenuItem
                 icon={<FileText size={16} />}

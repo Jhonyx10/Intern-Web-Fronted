@@ -129,8 +129,8 @@ export default function AssignStudentModal({
                                             <li key={student.id}>
                                                 <label
                                                     className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${checked
-                                                            ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/5'
-                                                            : 'border-[var(--color-line)] hover:bg-slate-50'
+                                                        ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/5'
+                                                        : 'border-[var(--color-line)] hover:bg-slate-50'
                                                         }`}
                                                 >
                                                     <input

@@ -199,10 +199,10 @@ export function SettingsPage() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-b border-[var(--color-line)] gap-2">
+            <div className="flex gap-2 overflow-x-auto border-b border-[var(--color-line)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                 <button
                     onClick={() => setActiveTab('profile')}
-                    className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${activeTab === 'profile'
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-bold transition ${activeTab === 'profile'
                         ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
                         : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]'
                         }`}
@@ -213,7 +213,7 @@ export function SettingsPage() {
                 {isDeanOrAdmin && (
                     <button
                         onClick={() => setActiveTab('general')}
-                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${activeTab === 'general'
+                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-bold transition ${activeTab === 'general'
                             ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
                             : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]'
                             }`}
@@ -288,7 +288,7 @@ export function SettingsPage() {
                                                 {sendVerificationMutation.isPending ? 'Sending...' : 'Verify your email'}
                                             </button>
                                         ) : (
-                                            <div className="flex items-center gap-2 mt-2">
+                                            <div className="mt-2 flex flex-wrap items-center gap-2">
                                                 <input
                                                     type="text"
                                                     disabled={verifyEmailMutation.isPending}
@@ -484,7 +484,7 @@ export function SettingsPage() {
                                         <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
                                             Department Logo
                                         </label>
-                                        <div className="flex items-center gap-4">
+                                        <div className="flex flex-wrap items-center gap-4">
                                             <div className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-2xl border border-[var(--color-line)] bg-slate-50 p-2 shadow-inner">
                                                 <img
                                                     src={logoPreview || OCCLOGO}
@@ -588,7 +588,7 @@ export function SettingsPage() {
                             </div>
 
                             {/* Custom Color Input */}
-                            <div className="flex items-center gap-4 pt-2 border-t border-[var(--color-line)]">
+                            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--color-line)]">
                                 <div>
                                     <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
                                         Custom Accent Color (Hex)

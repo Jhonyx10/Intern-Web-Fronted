@@ -24,6 +24,8 @@ import {
   BarChart3,
   MapPin,
   ScrollText,
+  Menu,
+  X,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { apiRequest } from '@/lib/api'
@@ -113,7 +115,7 @@ const navItems: NavItem[] = [
     section: 'academic',
     roles: ["super_admin", "dean", "coordinator"],
     children: [
-      { to: "/reports/annual", label: "Annual", icon: ScrollText, roles: ["coordinator"] },
+      { to: "/reports/annual", label: "Annual", icon: ScrollText, roles: ["coordinator", "dean"] },
       { to: "/reports/attendance", label: "Attendance", icon: Clock },
       { to: "/reports/compliance", label: "Compliance", icon: ClipboardCheck },
       { to: "/reports/evaluations", label: "Evaluations", icon: Award },
@@ -320,6 +322,10 @@ export function AppShell() {
       return true
     }
   })
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  )
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   // Which dropdown nav items are expanded, keyed by the item's `to`
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(
@@ -329,6 +335,30 @@ export function AppShell() {
   const profileMenuRef = useRef<HTMLDivElement>(null)
   const isOnLiveTracker = location.pathname === LIVE_TRACKER_PATH;
   const [hasVisitedLiveTracker, setHasVisitedLiveTracker] = useState(isOnLiveTracker);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsDesktop(e.matches)
+      if (e.matches) setMobileNavOpen(false)
+    }
+    setIsDesktop(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    setMobileNavOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [mobileNavOpen])
 
   useEffect(() => {
     try {
@@ -459,260 +489,272 @@ export function AppShell() {
     }
   }, [isOnLiveTracker]);
 
-  return (
-    <div className="flex min-h-screen">
-      <motion.aside
-        initial={false}
-        animate={{ width: sidebarOpen ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED }}
-        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-        style={{ backgroundColor: themeColor || 'var(--color-accent)' }}
-        className="sticky top-0 z-40 flex h-screen shrink-0 flex-col border-r border-[var(--color-line)] backdrop-blur-xl text-white"
-      >
-        <div className={`flex items-center pt-6 pb-5 ${sidebarOpen ? 'px-4' : 'justify-center px-2'}`}>
-          <div className={`flex min-w-0 items-center w-full ${sidebarOpen ? 'gap-3' : 'justify-center'}`}>
-            <div
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl overflow-hidden text-sm font-bold tracking-wide text-white shadow-[0_10px_24px_-12px_rgba(11,110,79,0.9)] bg-white p-1"
-              title="OCC Intern"
-            >
-              <img
-                src={logoUrl || OCCLOGO}
-                alt="Logo"
-                className="h-full w-full object-contain"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = OCCLOGO
-                }}
-              />
-            </div>
-            <AnimatePresence initial={false}>
-              {sidebarOpen ? (
-                <motion.div
-                  key="brand-text"
-                  initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -6 }}
-                  transition={{ duration: 0.2 }}
-                  className="min-w-0 flex-1"
-                >
-                  <p className="truncate text-[11px] font-semibold tracking-[0.22em] text-white/70 uppercase">
-                    Internship
-                  </p>
-                  <h1 className="truncate text-base font-semibold tracking-tight">
-                    {user?.role?.label} | {user?.course?.code}
-                  </h1>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
-        </div>
+  const isExpanded = isDesktop ? sidebarOpen : true
 
-        <nav className={`flex flex-1 flex-col min-h-0 ${sidebarOpen ? 'px-3' : 'items-center px-2'}`}>
-          <div className={`flex flex-col flex-1 overflow-y-auto min-h-0 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${!sidebarOpen ? 'items-center w-full' : ''}`}>
-            {groupedNav.map((group, groupIndex) => (
-              <div
-                key={group.key}
-                className={`${groupIndex === 0 ? '' : 'mt-4'} ${!sidebarOpen ? 'flex w-full flex-col items-center' : ''}`}
+  const sidebarInner = (
+    <>
+      <div className={`flex items-center pt-6 pb-5 ${isExpanded ? 'px-4' : 'justify-center px-2'}`}>
+        <div className={`flex min-w-0 items-center w-full ${isExpanded ? 'gap-3' : 'justify-center'}`}>
+          <div
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl overflow-hidden text-sm font-bold tracking-wide text-white shadow-[0_10px_24px_-12px_rgba(11,110,79,0.9)] bg-white p-1"
+            title="OCC Intern"
+          >
+            <img
+              src={logoUrl || OCCLOGO}
+              alt="Logo"
+              className="h-full w-full object-contain"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = OCCLOGO
+              }}
+            />
+          </div>
+          <AnimatePresence initial={false}>
+            {isExpanded ? (
+              <motion.div
+                key="brand-text"
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -6 }}
+                transition={{ duration: 0.2 }}
+                className="min-w-0 flex-1"
               >
-                {/* Section heading, or a thin divider when the sidebar is collapsed */}
-                {sidebarOpen ? (
-                  group.label ? (
-                    <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.16em] text-white/60 uppercase">
-                      {group.label}
-                    </p>
-                  ) : null
-                ) : groupIndex > 0 ? (
-                  <div className="mb-3 h-px w-8 bg-white/20" />
-                ) : null}
+                <p className="truncate text-[11px] font-semibold tracking-[0.22em] text-white/70 uppercase">
+                  Internship
+                </p>
+                <h1 className="truncate text-base font-semibold tracking-tight">
+                  {user?.role?.label}{user?.course?.code ? ` | ${user.course.code}` : ''}
+                </h1>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+          {!isDesktop && (
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close navigation"
+              className="ml-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <X size={18} />
+            </button>
+          )}
+        </div>
+      </div>
 
-                <div className={`flex flex-col gap-1 ${!sidebarOpen ? 'items-center w-full' : ''}`}>
-                  {group.items.map((item) => {
-                    const { to, label, end, icon: Icon, children } = item
+      <nav className={`flex flex-1 flex-col min-h-0 ${isExpanded ? 'px-3' : 'items-center px-2'}`}>
+        <div className={`flex flex-col flex-1 overflow-y-auto min-h-0 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${!isExpanded ? 'items-center w-full' : ''}`}>
+          {groupedNav.map((group, groupIndex) => (
+            <div
+              key={group.key}
+              className={`${groupIndex === 0 ? '' : 'mt-4'} ${!isExpanded ? 'flex w-full flex-col items-center' : ''}`}
+            >
+              {/* Section heading, or a thin divider when the sidebar is collapsed */}
+              {isExpanded ? (
+                group.label ? (
+                  <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.16em] text-white/60 uppercase">
+                    {group.label}
+                  </p>
+                ) : null
+              ) : groupIndex > 0 ? (
+                <div className="mb-3 h-px w-8 bg-white/20" />
+              ) : null}
 
-                    /* ── Dropdown item (Reports) ── */
-                    if (children && children.length > 0) {
-                      const menuOpen = Boolean(openMenus[to]) && sidebarOpen
-                      const childActive = children.some((child) => child.to === stickyNavTo)
-                      // While closed, the dropdown button carries the highlight itself
-                      const highlighted = childActive && !menuOpen
+              <div className={`flex flex-col gap-1 ${!isExpanded ? 'items-center w-full' : ''}`}>
+                {group.items.map((item) => {
+                  const { to, label, end, icon: Icon, children } = item
 
-                      return (
-                        <div
-                          key={to}
-                          className={`flex flex-col ${!sidebarOpen ? 'items-center w-full' : ''}`}
-                        >
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.97 }}
-                            aria-expanded={menuOpen}
-                            aria-haspopup="true"
-                            onClick={() => {
-                              if (!sidebarOpen) {
-                                // Collapsed sidebar has no room for a dropdown: expand and open it
-                                setSidebarOpen(true)
-                                setOpenMenus((prev) => ({ ...prev, [to]: true }))
-                              } else {
-                                setOpenMenus((prev) => ({ ...prev, [to]: !prev[to] }))
-                              }
-                            }}
-                            className={[
-                              'group relative flex items-center rounded-xl text-sm font-medium transition-colors shrink-0',
-                              sidebarOpen ? 'w-full gap-3 px-3 py-2.5 text-left' : 'justify-center p-2',
-                              highlighted || menuOpen ? 'text-white' : 'text-white/70 hover:text-white',
-                            ].join(' ')}
-                          >
-                            {highlighted ? (
-                              <motion.span
-                                layoutId="nav-active"
-                                className="absolute inset-0 rounded-xl bg-white/10"
-                                transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                              />
-                            ) : null}
-                            <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shadow-sm ring-1 ring-white/10">
-                              <Icon />
-                            </span>
-                            <AnimatePresence initial={false}>
-                              {sidebarOpen ? (
-                                <motion.span
-                                  key="label"
-                                  initial={{ opacity: 0, width: 0 }}
-                                  animate={{ opacity: 1, width: 'auto' }}
-                                  exit={{ opacity: 0, width: 0 }}
-                                  transition={{ duration: 0.2 }}
-                                  className="relative z-10 overflow-hidden whitespace-nowrap"
-                                >
-                                  {label}
-                                </motion.span>
-                              ) : (
-                                <div
-                                  className="absolute left-full ml-3 hidden items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-wide text-white opacity-0 shadow-lg transition-all delay-75 duration-200 group-hover:flex group-hover:opacity-100 z-50"
-                                  style={{ backgroundColor: themeColor || 'var(--color-accent)' }}
-                                >
-                                  {label}
-                                </div>
-                              )}
-                            </AnimatePresence>
-                            {sidebarOpen ? (
-                              <motion.span
-                                animate={{ rotate: menuOpen ? 180 : 0 }}
-                                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                                className="relative z-10 ml-auto text-white/70"
-                              >
-                                <ChevronDownIcon />
-                              </motion.span>
-                            ) : null}
-                          </motion.button>
+                  /* ── Dropdown item (Reports) ── */
+                  if (children && children.length > 0) {
+                    const menuOpen = Boolean(openMenus[to]) && isExpanded
+                    const childActive = children.some((child) => child.to === stickyNavTo)
+                    // While closed, the dropdown button carries the highlight itself
+                    const highlighted = childActive && !menuOpen
 
-                          {/* Dropdown pages: slide open, then each one fades in a beat after the other */}
-                          <AnimatePresence initial={false}>
-                            {menuOpen ? (
-                              <motion.div
-                                key="submenu"
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                                className="overflow-hidden"
-                              >
-                                <div className="ml-7 mt-1 flex flex-col gap-0.5 border-l border-white/20 pl-2">
-                                  {children.map((child, index) => {
-                                    const ChildIcon = child.icon
-                                    const active = stickyNavTo === child.to
-                                    return (
-                                      <motion.div
-                                        key={child.to}
-                                        initial={{ opacity: 0, x: -8 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        transition={{ delay: 0.05 + index * 0.04, duration: 0.2 }}
-                                      >
-                                        <NavLink
-                                          to={child.to}
-                                          end
-                                          onClick={() => setStickyNavTo(child.to)}
-                                          className={[
-                                            'relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',
-                                            active ? 'text-white' : 'text-white/65 hover:text-white',
-                                          ].join(' ')}
-                                        >
-                                          {active ? (
-                                            <motion.span
-                                              layoutId="nav-sub-active"
-                                              className="absolute inset-0 rounded-lg bg-white/10"
-                                              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                                            />
-                                          ) : null}
-                                          <span className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/15">
-                                            <ChildIcon size={13} />
-                                          </span>
-                                          <span className="relative z-10 whitespace-nowrap">
-                                            {child.label}
-                                          </span>
-                                        </NavLink>
-                                      </motion.div>
-                                    )
-                                  })}
-                                </div>
-                              </motion.div>
-                            ) : null}
-                          </AnimatePresence>
-                        </div>
-                      )
-                    }
-
-                    /* ── Normal item ── */
-                    // Highlight follows the last sidenav click, not the current URL
-                    const isActive = stickyNavTo === to
                     return (
-                      <NavLink
+                      <div
                         key={to}
-                        to={to}
-                        end={end}
-                        onClick={() => setStickyNavTo(to)}
-                        className={[
-                          'group relative flex items-center rounded-xl text-sm font-medium transition-colors shrink-0',
-                          sidebarOpen ? 'gap-3 px-3 py-2.5' : 'justify-center p-2',
-                          isActive ? 'text-white' : 'text-white/70 hover:text-white',
-                        ].join(' ')}
+                        className={`flex flex-col ${!isExpanded ? 'items-center w-full' : ''}`}
                       >
-                        {isActive ? (
-                          <motion.span
-                            layoutId="nav-active"
-                            className="absolute inset-0 rounded-xl bg-white/10"
-                            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                          />
-                        ) : null}
-                        <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shadow-sm ring-1 ring-white/10">
-                          <Icon />
-                        </span>
-                        <AnimatePresence initial={false}>
-                          {sidebarOpen ? (
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.97 }}
+                          aria-expanded={menuOpen}
+                          aria-haspopup="true"
+                          onClick={() => {
+                            if (isDesktop && !sidebarOpen) {
+                              // Collapsed sidebar has no room for a dropdown: expand and open it
+                              setSidebarOpen(true)
+                              setOpenMenus((prev) => ({ ...prev, [to]: true }))
+                            } else {
+                              setOpenMenus((prev) => ({ ...prev, [to]: !prev[to] }))
+                            }
+                          }}
+                          className={[
+                            'group relative flex items-center rounded-xl text-sm font-medium transition-colors shrink-0',
+                            isExpanded ? 'w-full gap-3 px-3 py-2.5 text-left' : 'justify-center p-2',
+                            highlighted || menuOpen ? 'text-white' : 'text-white/70 hover:text-white',
+                          ].join(' ')}
+                        >
+                          {highlighted ? (
                             <motion.span
-                              key="label"
-                              initial={{ opacity: 0, width: 0 }}
-                              animate={{ opacity: 1, width: 'auto' }}
-                              exit={{ opacity: 0, width: 0 }}
-                              transition={{ duration: 0.2 }}
-                              className="relative z-10 overflow-hidden whitespace-nowrap"
+                              layoutId="nav-active"
+                              className="absolute inset-0 rounded-xl bg-white/10"
+                              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                            />
+                          ) : null}
+                          <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shadow-sm ring-1 ring-white/10">
+                            <Icon />
+                          </span>
+                          <AnimatePresence initial={false}>
+                            {isExpanded ? (
+                              <motion.span
+                                key="label"
+                                initial={{ opacity: 0, width: 0 }}
+                                animate={{ opacity: 1, width: 'auto' }}
+                                exit={{ opacity: 0, width: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="relative z-10 overflow-hidden whitespace-nowrap"
+                              >
+                                {label}
+                              </motion.span>
+                            ) : (
+                              <div
+                                className="absolute left-full ml-3 hidden items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-wide text-white opacity-0 shadow-lg transition-all delay-75 duration-200 group-hover:flex group-hover:opacity-100 z-50"
+                                style={{ backgroundColor: themeColor || 'var(--color-accent)' }}
+                              >
+                                {label}
+                              </div>
+                            )}
+                          </AnimatePresence>
+                          {isExpanded ? (
+                            <motion.span
+                              animate={{ rotate: menuOpen ? 180 : 0 }}
+                              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                              className="relative z-10 ml-auto text-white/70"
                             >
-                              {label}
+                              <ChevronDownIcon />
                             </motion.span>
-                          ) : (
-                            <div
-                              className="absolute left-full ml-3 hidden items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-wide text-white opacity-0 shadow-lg transition-all delay-75 duration-200 group-hover:flex group-hover:opacity-100 z-50"
-                              style={{ backgroundColor: themeColor || 'var(--color-accent)' }}
-                            >
-                              {label}
-                            </div>
-                          )}
-                        </AnimatePresence>
-                      </NavLink>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </nav>
+                          ) : null}
+                        </motion.button>
 
-        {/* Collapse / expand toggle pinned to the bottom of the sidebar */}
+                        {/* Dropdown pages: slide open, then each one fades in a beat after the other */}
+                        <AnimatePresence initial={false}>
+                          {menuOpen ? (
+                            <motion.div
+                              key="submenu"
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                              className="overflow-hidden"
+                            >
+                              <div className="ml-7 mt-1 flex flex-col gap-0.5 border-l border-white/20 pl-2">
+                                {children.map((child, index) => {
+                                  const ChildIcon = child.icon
+                                  const active = stickyNavTo === child.to
+                                  return (
+                                    <motion.div
+                                      key={child.to}
+                                      initial={{ opacity: 0, x: -8 }}
+                                      animate={{ opacity: 1, x: 0 }}
+                                      transition={{ delay: 0.05 + index * 0.04, duration: 0.2 }}
+                                    >
+                                      <NavLink
+                                        to={child.to}
+                                        end
+                                        onClick={() => {
+                                          setStickyNavTo(child.to)
+                                          if (!isDesktop) setMobileNavOpen(false)
+                                        }}
+                                        className={[
+                                          'relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',
+                                          active ? 'text-white' : 'text-white/65 hover:text-white',
+                                        ].join(' ')}
+                                      >
+                                        {active ? (
+                                          <motion.span
+                                            layoutId="nav-sub-active"
+                                            className="absolute inset-0 rounded-lg bg-white/10"
+                                            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                                          />
+                                        ) : null}
+                                        <span className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/15">
+                                          <ChildIcon size={13} />
+                                        </span>
+                                        <span className="relative z-10 whitespace-nowrap">
+                                          {child.label}
+                                        </span>
+                                      </NavLink>
+                                    </motion.div>
+                                  )
+                                })}
+                              </div>
+                            </motion.div>
+                          ) : null}
+                        </AnimatePresence>
+                      </div>
+                    )
+                  }
+
+                  /* ── Normal item ── */
+                  // Highlight follows the last sidenav click, not the current URL
+                  const isActive = stickyNavTo === to
+                  return (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      end={end}
+                      onClick={() => {
+                        setStickyNavTo(to)
+                        if (!isDesktop) setMobileNavOpen(false)
+                      }}
+                      className={[
+                        'group relative flex items-center rounded-xl text-sm font-medium transition-colors shrink-0',
+                        isExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2',
+                        isActive ? 'text-white' : 'text-white/70 hover:text-white',
+                      ].join(' ')}
+                    >
+                      {isActive ? (
+                        <motion.span
+                          layoutId="nav-active"
+                          className="absolute inset-0 rounded-xl bg-white/10"
+                          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        />
+                      ) : null}
+                      <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-lg bg-white/20 text-white shadow-sm ring-1 ring-white/10">
+                        <Icon />
+                      </span>
+                      <AnimatePresence initial={false}>
+                        {isExpanded ? (
+                          <motion.span
+                            key="label"
+                            initial={{ opacity: 0, width: 0 }}
+                            animate={{ opacity: 1, width: 'auto' }}
+                            exit={{ opacity: 0, width: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="relative z-10 overflow-hidden whitespace-nowrap"
+                          >
+                            {label}
+                          </motion.span>
+                        ) : (
+                          <div
+                            className="absolute left-full ml-3 hidden items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-wide text-white opacity-0 shadow-lg transition-all delay-75 duration-200 group-hover:flex group-hover:opacity-100 z-50"
+                            style={{ backgroundColor: themeColor || 'var(--color-accent)' }}
+                          >
+                            {label}
+                          </div>
+                        )}
+                      </AnimatePresence>
+                    </NavLink>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </nav>
+
+      {/* Collapse / expand toggle pinned to the bottom of the desktop sidebar */}
+      {isDesktop && (
         <div className={`border-t border-white/15 py-3 ${sidebarOpen ? 'px-3' : 'flex justify-center px-2'}`}>
           <button
             type="button"
@@ -743,12 +785,65 @@ export function AppShell() {
             </AnimatePresence>
           </button>
         </div>
-      </motion.aside>
+      )}
+    </>
+  )
+
+  return (
+    <div className="flex min-h-screen">
+      {isDesktop ? (
+        <motion.aside
+          initial={false}
+          animate={{ width: sidebarOpen ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED }}
+          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          style={{ backgroundColor: themeColor || 'var(--color-accent)' }}
+          className="sticky top-0 z-40 hidden h-screen shrink-0 flex-col border-r border-[var(--color-line)] backdrop-blur-xl text-white lg:flex"
+        >
+          {sidebarInner}
+        </motion.aside>
+      ) : (
+        <AnimatePresence>
+          {mobileNavOpen && (
+            <div className="fixed inset-0 z-50 flex lg:hidden">
+              <motion.div
+                key="mobile-nav-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setMobileNavOpen(false)}
+                className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
+                aria-hidden
+              />
+              <motion.aside
+                key="mobile-nav-drawer"
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                style={{ backgroundColor: themeColor || 'var(--color-accent)' }}
+                className="relative z-10 flex h-full w-[min(82vw,280px)] flex-col border-r border-white/15 text-white shadow-2xl"
+                aria-label="Navigation menu"
+              >
+                {sidebarInner}
+              </motion.aside>
+            </div>
+          )}
+        </AnimatePresence>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-[var(--color-line)] bg-[var(--color-surface)]/90 backdrop-blur-xl">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 lg:px-10">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Open navigation menu"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-ink)] shadow-2xs transition-colors hover:bg-slate-50 lg:hidden"
+              >
+                <Menu size={18} />
+              </button>
               <AnimatePresence mode="wait">
                 <motion.h2
                   key={pageTitle}
@@ -756,7 +851,7 @@ export function AppShell() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.2 }}
-                  className="min-w-0 truncate text-lg font-semibold tracking-tight text-[var(--color-ink)]"
+                  className="min-w-0 truncate text-base font-semibold tracking-tight text-[var(--color-ink)] sm:text-lg"
                 >
                   {pageTitle}
                 </motion.h2>
@@ -836,7 +931,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-4 sm:px-6 lg:px-10">
+        <main className="min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-6 lg:px-10">
           <div className="mx-auto max-w-6xl">
             {!isOnLiveTracker && (
               <AnimatePresence mode="wait">

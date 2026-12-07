@@ -366,7 +366,7 @@ const StudentLiveTracker = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr]">
-        <aside className="flex max-h-[640px] flex-col overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white/80 shadow-[var(--shadow-soft)] backdrop-blur">
+        <aside className="flex max-h-[360px] flex-col overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white/80 shadow-[var(--shadow-soft)] backdrop-blur lg:max-h-[640px]">
           <div className="border-b border-[var(--color-line)] px-4 py-3">
             <h2 className="flex items-center text-sm font-medium text-[var(--color-ink)]">
               <span className="relative mr-2 flex h-2.5 w-2.5">
@@ -496,12 +496,12 @@ const StudentLiveTracker = () => {
             markers={markers}
             polygons={polygons}
             fitMarkers
-            heightClassName="h-[560px]"
+            heightClassName="h-[380px] sm:h-[480px] lg:h-[560px]"
             onMarkerClick={handleMarkerClick}
           />
 
           {selectedIntern && (
-            <div className="absolute right-12 top-4 w-72 rounded-2xl border border-[var(--color-line)] bg-white p-4 shadow-lg">
+            <div className="absolute inset-x-3 bottom-3 max-h-[65%] overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-white p-4 shadow-lg sm:inset-x-auto sm:bottom-auto sm:right-12 sm:top-4 sm:max-h-none sm:w-72">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
                   <User className="h-4 w-4" style={{ color: themeColor }} />

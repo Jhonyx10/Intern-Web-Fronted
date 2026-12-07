@@ -328,7 +328,7 @@ function StudentAttendanceModal({
                 className="relative flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white shadow-2xl"
             >
                 {/* Header */}
-                <div className="flex items-center gap-4 border-b border-[var(--color-line)] px-6 py-4">
+                <div className="flex items-center gap-3 border-b border-[var(--color-line)] px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-sm font-bold text-white">
                         {initials(student.student_name)}
                     </div>
@@ -359,7 +359,7 @@ function StudentAttendanceModal({
                 </div>
 
                 {/* Stats */}
-                <div className="grid grid-cols-2 gap-3 border-b border-[var(--color-line)] bg-slate-50/60 px-6 py-4 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 border-b border-[var(--color-line)] bg-slate-50/60 px-4 py-3.5 sm:px-6 sm:py-4 md:grid-cols-4">
                     {statItems.map((s) => (
                         <div
                             key={s.label}
@@ -379,7 +379,7 @@ function StudentAttendanceModal({
                 </div>
 
                 {/* Range controls */}
-                <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] px-6 py-3">
+                <div className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] px-4 py-3 sm:px-6">
                     <div className="inline-flex flex-wrap rounded-lg border border-[var(--color-line)] bg-slate-50 p-0.5">
                         {(Object.keys(TAB_LABELS) as ModalTab[]).map((t) => (
                             <button
@@ -399,7 +399,7 @@ function StudentAttendanceModal({
 
                     {tab === "custom" && (
                         <div className="flex flex-wrap items-center gap-2">
-                            <div className="flex items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1">
+                            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1.5 sm:py-1">
                                 <Calendar size={13} className="shrink-0 text-[var(--color-muted)]" />
                                 <input
                                     type="date"
@@ -811,7 +811,7 @@ export default function AttendancePage() {
                 </div>
 
                 {/* View Mode Toggle (top of page) */}
-                <div className="flex items-center self-start rounded-xl border border-[var(--color-line)] bg-white p-1 shadow-sm md:self-auto">
+                <div className="flex max-w-full flex-wrap items-center self-start rounded-xl border border-[var(--color-line)] bg-white p-1 shadow-sm md:self-auto">
                     {VIEW_OPTIONS.map((o) => (
                         <button
                             key={o.key}
@@ -890,7 +890,7 @@ export default function AttendancePage() {
                             <div className="flex flex-wrap items-center gap-2.5">
                                 {/* Range filter applies to Logs and Absences, not By Student */}
                                 {viewMode !== "summary" && (
-                                    <div className="inline-flex rounded-xl border border-[var(--color-line)] bg-slate-100/70 p-0.5">
+                                    <div className="inline-flex max-w-full flex-wrap rounded-xl border border-[var(--color-line)] bg-slate-100/70 p-0.5">
                                         {(["today", "week", "month", "custom"] as const).map((r) => (
                                             <button
                                                 key={r}
@@ -910,7 +910,7 @@ export default function AttendancePage() {
 
                                 {/* Custom Date Inputs if Range = Custom (Logs and Absences) */}
                                 {isCustomRange && viewMode !== "summary" && (
-                                    <div className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 text-xs">
+                                    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs sm:py-0">
                                         <Calendar size={13} className="shrink-0 text-[var(--color-muted)]" />
                                         <input
                                             type="date"
