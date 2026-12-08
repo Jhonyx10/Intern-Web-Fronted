@@ -50,16 +50,35 @@ export function buildTablePDF(t: ExportTable, branding?: PdfBranding | null): Pd
 
     const M = 14;
     const pageW = doc.internal.pageSize.getWidth();
-    const hasBrand = Boolean(branding?.logo || branding?.schoolName);
+    const hasBrand = Boolean(branding?.logo || branding?.departmentLogo || branding?.schoolName);
     let startY: number;
 
     if (hasBrand && branding) {
-        // Header block: logo on the left, school name / report title / course + filters beside it
+        // Header block: school logo and department logo side by side on the left,
+        // school name / report title / course + filters beside them
+        const logoH = 16;
+        const LOGO_GAP = 6; // mm between the two logos
+        const DIVIDER_GAP = 5; // mm between the logos and the divider, and the divider and the text
         let textX = M;
+
         if (branding.logo) {
-            const logoH = 16;
-            doc.addImage(branding.logo.dataUrl, "PNG", M, 9, logoWidthFor(branding.logo, logoH), logoH);
-            textX = M + logoWidthFor(branding.logo, logoH) + 4;
+            const w = logoWidthFor(branding.logo, logoH);
+            doc.addImage(branding.logo.dataUrl, "PNG", textX, 9, w, logoH);
+            textX += w;
+        }
+        if (branding.departmentLogo) {
+            if (branding.logo) textX += LOGO_GAP;
+            const w = logoWidthFor(branding.departmentLogo, logoH);
+            doc.addImage(branding.departmentLogo.dataUrl, "PNG", textX, 9, w, logoH);
+            textX += w;
+        }
+        if (branding.logo || branding.departmentLogo) {
+            // Thin vertical divider between the logos and the text block
+            const dividerX = textX + DIVIDER_GAP;
+            doc.setDrawColor(200);
+            doc.setLineWidth(0.3);
+            doc.line(dividerX, 9, dividerX, 9 + logoH);
+            textX = dividerX + DIVIDER_GAP;
         }
 
         doc.setTextColor(0);

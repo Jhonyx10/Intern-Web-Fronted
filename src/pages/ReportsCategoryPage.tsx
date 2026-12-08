@@ -1731,7 +1731,7 @@ function CategoryReports({ group }: { group: ReportGroup }) {
             return;
         }
 
-        const branding = await loadPdfBranding(logoUrl || OCCLOGO, undefined, pdfScope);
+        const branding = await loadPdfBranding(OCCLOGO, undefined, pdfScope, logoUrl);
         show(buildTablePDF(buildTable(), branding));
     }
 
@@ -1758,7 +1758,7 @@ function CategoryReports({ group }: { group: ReportGroup }) {
     async function previewDtr() {
         const from = parseISODate(dateFrom);
         const to = parseISODate(dateTo);
-        const branding = await loadPdfBranding(logoUrl || OCCLOGO, undefined, pdfScope);
+        const branding = await loadPdfBranding(OCCLOGO, undefined, pdfScope, logoUrl);
         show(buildBulkDTRPDF(selectedStudents, from && to ? { from, to } : null, branding));
     }
 

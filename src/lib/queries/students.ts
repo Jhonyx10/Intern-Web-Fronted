@@ -56,6 +56,26 @@ export type StudentFilters = {
   school_year_id?: string
 }
 
+// ── Enrolled face ──
+export type FaceStatus = 'none' | 'pending' | 'approved' | 'rejected'
+
+export type StudentFaceInfo = {
+  id: number
+  url: string | null
+  enrolled_at: string | null
+  is_active: boolean
+  review_status: Exclude<FaceStatus, 'none'>
+  review_remarks: string | null
+  reviewed_at: string | null
+  reviewed_by: string | null
+}
+
+export type FaceReviewInput = {
+  id: number // student id
+  status: 'approved' | 'rejected'
+  remarks?: string | null
+}
+
 // Anything that shows student lists or per-section / per-course student counts
 // (students page, section details, course details, school year views).
 function invalidateStudentRelated(queryClient: QueryClient) {
@@ -322,5 +342,34 @@ export function useUpdateEnrollmentStatus() {
       toastMutationSuccess('Enrollment status updated')
     },
     onError: (error) => toastMutationError(error, 'Failed to update status'),
+  })
+}
+
+export async function reviewStudentFace(
+  token: string,
+  { id, ...body }: FaceReviewInput,
+): Promise<StudentFaceInfo> {
+  const response = await apiRequest<{ data: StudentFaceInfo }>(`/students/${id}/face-review`, {
+    method: 'PATCH',
+    token,
+    body,
+  })
+  return response.data
+}
+
+export function useReviewStudentFace() {
+  const { token } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: FaceReviewInput) => {
+      if (!token) throw new Error('Not authenticated.')
+      return reviewStudentFace(token, input)
+    },
+    onSuccess: (_face, input) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.students.all }) // list + detail
+      toastMutationSuccess(input.status === 'approved' ? 'Face validated' : 'Face rejected')
+    },
+    onError: (error) => toastMutationError(error, 'Failed to save review'),
   })
 }

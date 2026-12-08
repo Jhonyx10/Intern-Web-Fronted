@@ -10,6 +10,7 @@ export default function SiteVisitsPage() {
     const role = (user?.role?.name ?? "").toLowerCase();
     const isCoordinator = role === "coordinator";
     const canView = role === "dean" || isCoordinator;
+    const isDean = role === "dean";
 
     if (!user || !canView) {
         return (
@@ -61,7 +62,7 @@ export default function SiteVisitsPage() {
                 </div>
             </header>
 
-            <SiteVisitsTab canManage={isCoordinator} />
+            <SiteVisitsTab canManage={isCoordinator} canApprove={isDean} />
         </section>
     );
 }

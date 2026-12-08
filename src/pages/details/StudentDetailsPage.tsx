@@ -20,10 +20,17 @@ import {
   FileCheck,
   ClipboardCheck,
   Star,
-  Map,
+    Map,
   X,
+  ScanFace,
 } from "lucide-react";
-import { useStudent, useUpdateEnrollmentStatus } from "@/lib/queries/students";
+import {
+  useStudent,
+  useUpdateEnrollmentStatus,
+  type StudentFaceInfo,
+} from "@/lib/queries/students";
+import StudentFaceAvatar from "@/components/StudentFaceAvatar";
+import { StudentFaceModal } from "@/components/modal/previews/StudentFaceModal";
 import {
   exportDTRAsCSV,
   exportDTRAsPDF,
@@ -249,6 +256,8 @@ export function StudentDetailsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isCoordinator = user?.role?.name === "coordinator";
+  const canReviewFace =
+    user?.role?.name === "coordinator" || user?.role?.name === "super_admin";
   const { data: student, isLoading, isError } = useStudent(id);
   const [activeTab, setActiveTab] = useState<
     "overview" | "company" | "timelogs" | "reports" | "evaluations" | "geo_excursions"
@@ -259,6 +268,7 @@ export function StudentDetailsPage() {
   // â”€â”€ Enrollment status (mark as failed) â”€â”€
   const updateEnrollmentStatus = useUpdateEnrollmentStatus();
   const [failDialogOpen, setFailDialogOpen] = useState(false);
+  const [faceOpen, setFaceOpen] = useState(false);
   const [failRemarks, setFailRemarks] = useState("");
 
   const [previewDoc, setPreviewDoc] = useState<{
@@ -312,6 +322,9 @@ export function StudentDetailsPage() {
   // Active run (status = enrolled). Null once the student has been marked
   // failed / dropped / completed.
   const currentEnrollment = student?.current_enrollment ?? null;
+
+  // Enrolled face summary (signed image URL + review state), or null if none
+  const face: StudentFaceInfo | null = (student as any)?.face ?? null;
 
   // How the most recent run ended, shown as a badge when there is no active run.
   const endedStatus = useMemo(() => {
@@ -599,26 +612,52 @@ export function StudentDetailsPage() {
           <ArrowLeft size={14} /> Back to Directory
         </button>
 
-        {/* Only offered while the student has an active enrollment */}
-        {currentEnrollment && isCoordinator && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setFailDialogOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-600 shadow-[var(--shadow-soft)] transition hover:bg-rose-50"
+            onClick={() => setFaceOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--color-ink)] shadow-[var(--shadow-soft)] transition hover:bg-slate-50"
           >
-            <UserX size={14} /> Mark as failed
+            <ScanFace size={14} />
+            {face
+              ? face.review_status === "approved"
+                ? "Face validated"
+                : face.review_status === "rejected"
+                  ? "Face rejected"
+                  : "Review face"
+              : "No face enrolled"}
           </button>
-        )}
+
+          {/* Only offered while the student has an active enrollment */}
+          {currentEnrollment && isCoordinator && (
+            <button
+              type="button"
+              onClick={() => setFailDialogOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-600 shadow-[var(--shadow-soft)] transition hover:bg-rose-50"
+            >
+              <UserX size={14} /> Mark as failed
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Profile Overview Card */}
       <div className="rounded-2xl border border-[var(--color-line)] bg-white p-6 shadow-[var(--shadow-soft)] space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)] text-xl font-bold text-[var(--color-accent)] shadow-inner sm:h-16 sm:w-16">
-              {student.first_name[0]}
-              {student.last_name[0]}
-            </div>
+            <button
+              type="button"
+              onClick={() => setFaceOpen(true)}
+              aria-label="View enrolled face"
+              className="shrink-0 rounded-2xl transition hover:opacity-90"
+            >
+              <StudentFaceAvatar
+                url={face?.url}
+                initials={`${student.first_name[0]}${student.last_name[0]}`}
+                status={face?.review_status ?? "none"}
+                size="lg"
+              />
+            </button>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold text-[var(--color-ink)]">
@@ -2092,6 +2131,15 @@ export function StudentDetailsPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <StudentFaceModal
+        open={faceOpen}
+        onClose={() => setFaceOpen(false)}
+        studentId={student.id}
+        studentName={fullName}
+        face={face}
+        canReview={canReviewFace}
+      />
 
       <TimeLogDetails
         timeLogId={viewingTimeLogId}

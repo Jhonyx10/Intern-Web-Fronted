@@ -12,6 +12,7 @@ import {
     Info,
 } from 'lucide-react'
 import { useImportAttendance } from '@/lib/queries/attendance'
+import { useQueryClient } from '@tanstack/react-query'
 
 // Keep in step with the server: MAX_FILES and PHP's default post_max_size (8M)
 const MAX_FILES = 20
@@ -81,6 +82,7 @@ export default function ImportAttendanceModal({
     onClose: () => void
 }) {
     const { preview, commit } = useImportAttendance(token)
+    const queryClient = useQueryClient()
     const [files, setFiles] = useState<File[]>([])
     const [limitError, setLimitError] = useState<string | null>(null)
     const [saved, setSaved] = useState<number | null>(null)
@@ -180,6 +182,9 @@ export default function ImportAttendanceModal({
             {
                 onSuccess: (d) => {
                     setSaved(d.saved)
+                    queryClient.invalidateQueries({
+                        predicate: (q) => q.queryKey[0] === 'students' || q.queryKey[0] === 'student',
+                    })
                     onImported?.({ from: d.date_from, to: d.date_to })
                 },
                 // Saved logs may have changed, so check again and ask for confirmation again

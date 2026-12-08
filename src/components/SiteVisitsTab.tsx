@@ -8,6 +8,7 @@ import {
     CheckCircle2,
     ChevronLeft,
     ChevronRight,
+    Clock,
     ClipboardList,
     ExternalLink,
     Eye,
@@ -20,10 +21,12 @@ import {
     Pencil,
     Plus,
     Search,
+    ShieldCheck,
     Target,
     Trash2,
     User,
     X,
+    XCircle,
 } from "lucide-react";
 import {
     useSiteVisits,
@@ -31,7 +34,10 @@ import {
     useSiteVisitCompanies,
     useSaveSiteVisit,
     useDeleteSiteVisit,
+    useReviewSiteVisit,
+    isDeanApproved,
     type SiteVisit,
+    type SiteVisitApproval,
     type SiteVisitStatus,
 } from "@/lib/queries/site-visits";
 
@@ -55,6 +61,23 @@ const STATUS_BAR: Record<SiteVisitStatus, string> = {
 };
 
 const STATUS_OPTIONS: SiteVisitStatus[] = ["completed", "scheduled", "cancelled"];
+
+const AWAITING_APPROVAL = "Waiting for dean approval";
+
+const APPROVAL_META: Record<SiteVisitApproval, { label: string; cls: string }> = {
+    pending: { label: "Pending approval", cls: "bg-amber-50 text-amber-700 ring-amber-600/20" },
+    approved: { label: "Approved", cls: "bg-emerald-50 text-emerald-700 ring-emerald-600/20" },
+    rejected: { label: "Rejected", cls: "bg-rose-50 text-rose-700 ring-rose-600/20" },
+};
+
+function ApprovalBadge({ status }: { status: SiteVisitApproval | null | undefined }) {
+    const a = APPROVAL_META[status ?? "pending"] ?? APPROVAL_META.pending;
+    return (
+        <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${a.cls}`}>
+            {a.label}
+        </span>
+    );
+}
 
 function StatusBadge({ status }: { status: SiteVisitStatus }) {
     const s = STATUS_META[status] ?? STATUS_META.completed;
@@ -135,20 +158,28 @@ function SiteVisitDetailsModal({
     visitId,
     onClose,
     onEdit,
+    canApprove = false,
 }: {
     visitId: number | null;
     onClose: () => void;
     /** When provided (coordinators), shows an Edit button in the footer. */
     onEdit?: (id: number) => void;
+    /** Deans: shows Approve / Reject for visits waiting for approval. */
+    canApprove?: boolean;
 }) {
     const { data: visit, isLoading, isError } = useSiteVisit(visitId);
+    const review = useReviewSiteVisit();
     const [lightbox, setLightbox] = useState<number | null>(null);
+    const [rejecting, setRejecting] = useState(false);
+    const [remarks, setRemarks] = useState("");
 
     const images = visit?.images ?? [];
 
     // Start fresh whenever a different visit is opened
     useEffect(() => {
         setLightbox(null);
+        setRejecting(false);
+        setRemarks("");
     }, [visitId]);
 
     // Esc closes the lightbox first, then the modal; arrows flip through photos
@@ -171,6 +202,21 @@ function SiteVisitDetailsModal({
 
     const active = lightbox !== null ? images[lightbox] : null;
     const schoolYearLabel = visit?.school_year ? `S.Y. ${visit.school_year.name}` : "—";
+    const canEditVisit = isDeanApproved(visit);
+    const showReview = canApprove && visit?.approval_status === "pending";
+
+    function submitReview(approval_status: "approved" | "rejected") {
+        if (!visit) return;
+        review.mutate(
+            { id: visit.id, approval_status, remarks },
+            {
+                onSuccess: () => {
+                    setRejecting(false);
+                    setRemarks("");
+                },
+            }
+        );
+    }
 
     return (
         <div
@@ -215,6 +261,7 @@ function SiteVisitDetailsModal({
                         )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
+                        {visit && <ApprovalBadge status={visit.approval_status} />}
                         {visit && <StatusBadge status={visit.status} />}
                         <button
                             type="button"
@@ -246,6 +293,31 @@ function SiteVisitDetailsModal({
                         </div>
                     ) : (
                         <div className="space-y-5 p-6">
+                            {visit.approval_status !== "pending" && (visit.approval_remarks || visit.approver) && (
+                                <div
+                                    className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${visit.approval_status === "approved"
+                                            ? "border-emerald-200 bg-emerald-50/60 text-emerald-800"
+                                            : "border-rose-200 bg-rose-50/60 text-rose-800"
+                                        }`}
+                                >
+                                    {visit.approval_status === "approved" ? (
+                                        <ShieldCheck size={16} className="mt-0.5 shrink-0" />
+                                    ) : (
+                                        <XCircle size={16} className="mt-0.5 shrink-0" />
+                                    )}
+                                    <div className="min-w-0">
+                                        <p className="font-semibold">
+                                            {visit.approval_status === "approved" ? "Approved" : "Rejected"}
+                                            {visit.approver?.name && ` by ${visit.approver.name}`}
+                                            {visit.approved_at && ` on ${fmtVisitDate(visit.approved_at)}`}
+                                        </p>
+                                        {visit.approval_remarks && (
+                                            <p className="mt-0.5 whitespace-pre-wrap text-xs opacity-90">{visit.approval_remarks}</p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Meta strip */}
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <MetaItem
@@ -338,13 +410,76 @@ function SiteVisitDetailsModal({
                     )}
                 </div>
 
+                {/* Dean review: reject remarks */}
+                {showReview && rejecting && (
+                    <div className="border-t border-[var(--color-line)] bg-rose-50/40 px-6 py-3">
+                        <label className={labelCls}>Reason for rejecting</label>
+                        <textarea
+                            value={remarks}
+                            onChange={(e) => setRemarks(e.target.value)}
+                            rows={2}
+                            maxLength={500}
+                            autoFocus
+                            placeholder="Tell the coordinator what to change before filing again"
+                            className={inputCls}
+                        />
+                    </div>
+                )}
+
                 {/* Footer */}
                 <div className="flex items-center justify-end gap-2 border-t border-[var(--color-line)] bg-white px-6 py-3">
+                    {showReview && !rejecting && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setRejecting(true)}
+                                disabled={review.isPending}
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+                            >
+                                <XCircle size={13} /> Reject
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => submitReview("approved")}
+                                disabled={review.isPending}
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                            >
+                                {review.isPending ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                                Approve
+                            </button>
+                        </>
+                    )}
+                    {showReview && rejecting && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setRejecting(false);
+                                    setRemarks("");
+                                }}
+                                disabled={review.isPending}
+                                className="inline-flex h-9 items-center rounded-xl border border-[var(--color-line)] bg-white px-4 text-xs font-semibold text-[var(--color-ink)] transition hover:bg-slate-50 disabled:opacity-50"
+                            >
+                                Back
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => submitReview("rejected")}
+                                disabled={review.isPending}
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-60"
+                            >
+                                {review.isPending && <Loader2 size={13} className="animate-spin" />}
+                                Reject visit
+                            </button>
+                        </>
+                    )}
                     {onEdit && visit && (
                         <button
                             type="button"
                             onClick={() => onEdit(visit.id)}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-4 text-xs font-semibold text-[var(--color-ink)] transition hover:bg-slate-50 hover:text-[var(--color-accent)]"
+                            disabled={!canEditVisit}
+                            title={canEditVisit ? undefined : AWAITING_APPROVAL}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--color-line)] bg-white px-4 text-xs font-semibold text-[var(--color-ink)] transition hover:bg-slate-50 hover:text-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white disabled:hover:text-[var(--color-ink)]"
                         >
                             <Pencil size={13} /> Edit
                         </button>
@@ -438,7 +573,7 @@ function SiteVisitFormModal({
     onClose,
 }: {
     open: boolean;
-    visitId: number | null; // null = create
+    visitId: number | null; // null = first filing (company, date, purpose only)
     onClose: () => void;
 }) {
     const isEdit = visitId !== null;
@@ -448,7 +583,7 @@ function SiteVisitFormModal({
 
     const [companyId, setCompanyId] = useState("");
     const [visitDate, setVisitDate] = useState(toLocalYmd(new Date()));
-    const [status, setStatus] = useState<SiteVisitStatus>("completed");
+    const [status, setStatus] = useState<SiteVisitStatus>("scheduled");
     const [purpose, setPurpose] = useState("");
     const [report, setReport] = useState("");
     const [newFiles, setNewFiles] = useState<File[]>([]);
@@ -465,7 +600,7 @@ function SiteVisitFormModal({
         if (!isEdit) {
             setCompanyId("");
             setVisitDate(toLocalYmd(new Date()));
-            setStatus("completed");
+            setStatus("scheduled");
             setPurpose("");
             setReport("");
         }
@@ -496,6 +631,10 @@ function SiteVisitFormModal({
     }, [open, onClose]);
 
     if (!open) return null;
+
+    // The dean approved the company, date and purpose, so the coordinator can't change them
+    const detailsLocked = isEdit && isDeanApproved(detail);
+    const lockedCls = `${inputCls} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-[var(--color-muted)]`;
 
     const keptExisting = (detail?.images ?? []).filter((img) => !removedIds.includes(img.id));
     const totalImages = keptExisting.length + newFiles.length;
@@ -530,9 +669,15 @@ function SiteVisitFormModal({
     function submit() {
         if (!companyId) return setError("Select the company you visited.");
         if (!visitDate) return setError("Select the visit date.");
-        if (status === "completed") {
+        if (isEdit && status === "completed") {
             if (!report.trim()) return setError("Write the visit report before marking it completed.");
-            if (visitDate > toLocalYmd(new Date())) return setError("A completed visit cannot be dated in the future.");
+            if (visitDate > toLocalYmd(new Date())) {
+                return setError(
+                    detailsLocked
+                        ? `You can mark this visit completed on or after ${fmtVisitDate(visitDate)}.`
+                        : "A completed visit cannot be dated in the future."
+                );
+            }
         }
 
         setError(null);
@@ -541,11 +686,12 @@ function SiteVisitFormModal({
                 id: visitId ?? undefined,
                 company_id: companyId,
                 visit_date: visitDate,
-                status,
+                // First filing is always a scheduled visit awaiting dean approval
+                status: isEdit ? status : "scheduled",
                 purpose: purpose.trim(),
-                report: report.trim(),
-                images: newFiles,
-                remove_image_ids: removedIds,
+                report: isEdit ? report.trim() : "",
+                images: isEdit ? newFiles : [],
+                remove_image_ids: isEdit ? removedIds : [],
             },
             { onSuccess: onClose }
         );
@@ -568,7 +714,9 @@ function SiteVisitFormModal({
                             {isEdit ? "Edit site visit" : "Add site visit"}
                         </h2>
                         <p className="text-xs text-[var(--color-muted)]">
-                            Record your visit to an assigned company, with the report and photo evidence.
+                            {isEdit
+                                ? "Update your visit report and photo evidence."
+                                : "File the visit first. You can add the report and photos once the dean approves it."}
                         </p>
                     </div>
                     <button
@@ -590,7 +738,12 @@ function SiteVisitFormModal({
                         <>
                             <div>
                                 <label className={labelCls}>Company *</label>
-                                <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={inputCls}>
+                                <select
+                                    value={companyId}
+                                    onChange={(e) => setCompanyId(e.target.value)}
+                                    disabled={detailsLocked}
+                                    className={lockedCls}
+                                >
                                     <option value="">
                                         {companyOptions.length ? "Select a company" : "No assigned companies"}
                                     </option>
@@ -602,30 +755,33 @@ function SiteVisitFormModal({
                                 </select>
                             </div>
 
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className={`grid gap-4 ${isEdit ? "sm:grid-cols-2" : ""}`}>
                                 <div>
                                     <label className={labelCls}>Visit date *</label>
                                     <input
                                         type="date"
                                         value={visitDate}
                                         onChange={(e) => setVisitDate(e.target.value)}
-                                        className={inputCls}
+                                        disabled={detailsLocked}
+                                        className={lockedCls}
                                     />
                                 </div>
-                                <div>
-                                    <label className={labelCls}>Status *</label>
-                                    <select
-                                        value={status}
-                                        onChange={(e) => setStatus(e.target.value as SiteVisitStatus)}
-                                        className={inputCls}
-                                    >
-                                        {STATUS_OPTIONS.map((s) => (
-                                            <option key={s} value={s}>
-                                                {STATUS_META[s].label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
+                                {isEdit && (
+                                    <div>
+                                        <label className={labelCls}>Status *</label>
+                                        <select
+                                            value={status}
+                                            onChange={(e) => setStatus(e.target.value as SiteVisitStatus)}
+                                            className={inputCls}
+                                        >
+                                            {STATUS_OPTIONS.map((s) => (
+                                                <option key={s} value={s}>
+                                                    {STATUS_META[s].label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
                             </div>
 
                             <div>
@@ -635,89 +791,99 @@ function SiteVisitFormModal({
                                     onChange={(e) => setPurpose(e.target.value)}
                                     maxLength={255}
                                     placeholder="e.g. Monitoring of deployed interns"
-                                    className={inputCls}
+                                    disabled={detailsLocked}
+                                    className={lockedCls}
                                 />
+                                {detailsLocked && (
+                                    <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                                        Approved by the dean. Company, visit date and purpose can't be changed.
+                                    </p>
+                                )}
                             </div>
 
-                            <div>
-                                <label className={labelCls}>Report {status === "completed" && "*"}</label>
-                                <textarea
-                                    value={report}
-                                    onChange={(e) => setReport(e.target.value)}
-                                    rows={6}
-                                    maxLength={5000}
-                                    placeholder="Findings, intern performance, concerns raised by the company, agreed actions…"
-                                    className={inputCls}
-                                />
-                                <p className="mt-1 text-right text-[11px] text-[var(--color-muted)]">
-                                    {report.length}/5000
-                                </p>
-                            </div>
+                            {isEdit && (
+                                <>
+                                    <div>
+                                        <label className={labelCls}>Report {status === "completed" && "*"}</label>
+                                        <textarea
+                                            value={report}
+                                            onChange={(e) => setReport(e.target.value)}
+                                            rows={6}
+                                            maxLength={5000}
+                                            placeholder="Findings, intern performance, concerns raised by the company, agreed actions…"
+                                            className={inputCls}
+                                        />
+                                        <p className="mt-1 text-right text-[11px] text-[var(--color-muted)]">
+                                            {report.length}/5000
+                                        </p>
+                                    </div>
 
-                            <div>
-                                <div className="mb-1 flex items-center justify-between">
-                                    <label className={labelCls + " mb-0"}>Evidence photos</label>
-                                    <span className="text-[11px] text-[var(--color-muted)]">
-                                        {totalImages}/{MAX_IMAGES} · JPG, PNG, WEBP · max 5 MB each
-                                    </span>
-                                </div>
-
-                                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                                    {keptExisting.map((img) => (
-                                        <div
-                                            key={img.id}
-                                            className="group relative aspect-square overflow-hidden rounded-xl border border-[var(--color-line)] bg-slate-100"
-                                        >
-                                            <img src={img.file_url ?? ""} alt="" className="h-full w-full object-cover" />
-                                            <button
-                                                type="button"
-                                                onClick={() => setRemovedIds((prev) => [...prev, img.id])}
-                                                aria-label="Remove image"
-                                                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition hover:bg-rose-600 group-hover:opacity-100 focus:opacity-100"
-                                            >
-                                                <X size={13} />
-                                            </button>
-                                        </div>
-                                    ))}
-
-                                    {previews.map((p, idx) => (
-                                        <div
-                                            key={p.url}
-                                            className="group relative aspect-square overflow-hidden rounded-xl border-2 border-dashed border-[var(--color-accent)]/40 bg-slate-100"
-                                        >
-                                            <img src={p.url} alt="" className="h-full w-full object-cover" />
-                                            <span className="absolute bottom-1 left-1 rounded bg-[var(--color-accent)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
-                                                New
+                                    <div>
+                                        <div className="mb-1 flex items-center justify-between">
+                                            <label className={labelCls + " mb-0"}>Evidence photos</label>
+                                            <span className="text-[11px] text-[var(--color-muted)]">
+                                                {totalImages}/{MAX_IMAGES} · JPG, PNG, WEBP · max 5 MB each
                                             </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => setNewFiles((prev) => prev.filter((_, i) => i !== idx))}
-                                                aria-label="Remove image"
-                                                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition hover:bg-rose-600 group-hover:opacity-100 focus:opacity-100"
-                                            >
-                                                <X size={13} />
-                                            </button>
                                         </div>
-                                    ))}
 
-                                    {totalImages < MAX_IMAGES && (
-                                        <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[var(--color-line)] text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]">
-                                            <ImagePlus size={20} />
-                                            <span className="text-[11px] font-semibold">Add photos</span>
-                                            <input
-                                                type="file"
-                                                accept="image/jpeg,image/png,image/webp"
-                                                multiple
-                                                className="sr-only"
-                                                onChange={(e) => {
-                                                    addFiles(e.target.files);
-                                                    e.target.value = ""; // allow re-picking the same file
-                                                }}
-                                            />
-                                        </label>
-                                    )}
-                                </div>
-                            </div>
+                                        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                                            {keptExisting.map((img) => (
+                                                <div
+                                                    key={img.id}
+                                                    className="group relative aspect-square overflow-hidden rounded-xl border border-[var(--color-line)] bg-slate-100"
+                                                >
+                                                    <img src={img.file_url ?? ""} alt="" className="h-full w-full object-cover" />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setRemovedIds((prev) => [...prev, img.id])}
+                                                        aria-label="Remove image"
+                                                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition hover:bg-rose-600 group-hover:opacity-100 focus:opacity-100"
+                                                    >
+                                                        <X size={13} />
+                                                    </button>
+                                                </div>
+                                            ))}
+
+                                            {previews.map((p, idx) => (
+                                                <div
+                                                    key={p.url}
+                                                    className="group relative aspect-square overflow-hidden rounded-xl border-2 border-dashed border-[var(--color-accent)]/40 bg-slate-100"
+                                                >
+                                                    <img src={p.url} alt="" className="h-full w-full object-cover" />
+                                                    <span className="absolute bottom-1 left-1 rounded bg-[var(--color-accent)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                                                        New
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setNewFiles((prev) => prev.filter((_, i) => i !== idx))}
+                                                        aria-label="Remove image"
+                                                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition hover:bg-rose-600 group-hover:opacity-100 focus:opacity-100"
+                                                    >
+                                                        <X size={13} />
+                                                    </button>
+                                                </div>
+                                            ))}
+
+                                            {totalImages < MAX_IMAGES && (
+                                                <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[var(--color-line)] text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]">
+                                                    <ImagePlus size={20} />
+                                                    <span className="text-[11px] font-semibold">Add photos</span>
+                                                    <input
+                                                        type="file"
+                                                        accept="image/jpeg,image/png,image/webp"
+                                                        multiple
+                                                        className="sr-only"
+                                                        onChange={(e) => {
+                                                            addFiles(e.target.files);
+                                                            e.target.value = ""; // allow re-picking the same file
+                                                        }}
+                                                    />
+                                                </label>
+                                            )}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
 
                             {error && (
                                 <p className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
@@ -743,7 +909,88 @@ function SiteVisitFormModal({
                         className="inline-flex items-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
                     >
                         {save.isPending && <Loader2 size={14} className="animate-spin" />}
-                        {isEdit ? "Save changes" : "Save site visit"}
+                        {isEdit ? "Save changes" : "File site visit"}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/* ───────────────────────── delete modal ───────────────────────── */
+
+function DeleteSiteVisitModal({
+    visit,
+    isDeleting,
+    onCancel,
+    onConfirm,
+}: {
+    visit: SiteVisit | null;
+    isDeleting: boolean;
+    onCancel: () => void;
+    onConfirm: () => void;
+}) {
+    // Esc cancels (but not while the delete is running)
+    useEffect(() => {
+        if (!visit) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && !isDeleting && onCancel();
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [visit, isDeleting, onCancel]);
+
+    if (!visit) return null;
+
+    const photos = visit.images_count ?? 0;
+
+    return (
+        <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+            onClick={(e) => e.target === e.currentTarget && !isDeleting && onCancel()}
+        >
+            <div
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="delete-site-visit-title"
+                className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--color-line)] bg-white shadow-2xl"
+            >
+                <div className="flex gap-4 px-6 pb-4 pt-6">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                        <Trash2 size={20} />
+                    </div>
+                    <div className="min-w-0">
+                        <h2 id="delete-site-visit-title" className="text-base font-bold text-[var(--color-ink)]">
+                            Delete site visit?
+                        </h2>
+                        <p className="mt-1 text-sm leading-relaxed text-[var(--color-muted)]">
+                            This permanently removes your visit to{" "}
+                            <span className="font-semibold text-[var(--color-ink)]">
+                                {visit.company?.name ?? "this company"}
+                            </span>{" "}
+                            on {fmtVisitDate(visit.visit_date)}
+                            {photos > 0 && `, along with its ${photos} photo${photos === 1 ? "" : "s"}`}. This can't be
+                            undone.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex justify-end gap-2 border-t border-[var(--color-line)] bg-slate-50/60 px-6 py-3.5">
+                    <button
+                        type="button"
+                        onClick={onCancel}
+                        disabled={isDeleting}
+                        autoFocus
+                        className="rounded-xl border border-[var(--color-line)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-slate-50 disabled:opacity-50"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onConfirm}
+                        disabled={isDeleting}
+                        className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-60"
+                    >
+                        {isDeleting && <Loader2 size={14} className="animate-spin" />}
+                        Delete site visit
                     </button>
                 </div>
             </div>
@@ -753,17 +1000,26 @@ function SiteVisitFormModal({
 
 /* ───────────────────────────── tab ───────────────────────────── */
 
-export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
+export default function SiteVisitsTab({
+    canManage,
+    canApprove = false,
+}: {
+    canManage: boolean;
+    /** Deans: can approve or reject filed site visits. */
+    canApprove?: boolean;
+}) {
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [debouncedSearch, setDebouncedSearch] = useState("");
     const [status, setStatus] = useState<"all" | SiteVisitStatus>("all");
+    const [approval, setApproval] = useState<"all" | SiteVisitApproval>("all");
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
 
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [viewingId, setViewingId] = useState<number | null>(null);
+    const [deletingVisit, setDeletingVisit] = useState<SiteVisit | null>(null);
 
     const del = useDeleteSiteVisit();
 
@@ -779,6 +1035,7 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
         page,
         search: debouncedSearch || undefined,
         status,
+        approval_status: approval,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
     });
@@ -786,11 +1043,13 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
     const rows = data?.rows ?? [];
     const summary = data?.summary;
     const lastPage = data?.lastPage ?? 1;
-    const hasFilters = Boolean(debouncedSearch) || status !== "all" || Boolean(dateFrom) || Boolean(dateTo);
+    const hasFilters =
+        Boolean(debouncedSearch) || status !== "all" || approval !== "all" || Boolean(dateFrom) || Boolean(dateTo);
 
     function resetFilters() {
         setSearch("");
         setStatus("all");
+        setApproval("all");
         setDateFrom("");
         setDateTo("");
         setPage(1);
@@ -802,25 +1061,30 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
     }
 
     function openEdit(visit: SiteVisit) {
+        if (!isDeanApproved(visit)) return;
         setEditingId(visit.id);
         setFormOpen(true);
     }
 
     function handleDelete(visit: SiteVisit) {
-        if (confirm(`Delete the site visit to ${visit.company?.name ?? "this company"}? This also removes its photos.`)) {
-            del.mutate(visit.id);
-        }
+        setDeletingVisit(visit);
+    }
+
+    function confirmDelete() {
+        if (!deletingVisit) return;
+        del.mutate(deletingVisit.id, { onSuccess: () => setDeletingVisit(null) });
     }
 
     const statCards = [
         { label: "Total Visits", value: summary?.total ?? 0, wrap: "bg-indigo-50 text-indigo-600", icon: <ClipboardList size={20} />, valueCls: "text-[var(--color-ink)]" },
         { label: "Completed", value: summary?.completed ?? 0, wrap: "bg-emerald-50 text-emerald-600", icon: <CheckCircle2 size={20} />, valueCls: "text-emerald-700" },
         { label: "Scheduled", value: summary?.scheduled ?? 0, wrap: "bg-sky-50 text-sky-600", icon: <CalendarCheck size={20} />, valueCls: "text-sky-700" },
+        { label: "Pending Approval", value: summary?.pending_approval ?? 0, wrap: "bg-amber-50 text-amber-600", icon: <Clock size={20} />, valueCls: "text-amber-700" },
     ];
 
     return (
         <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {statCards.map((c) => (
                     <div
                         key={c.label}
@@ -856,7 +1120,7 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
                                 onClick={openCreate}
                                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--color-accent-hover)] active:scale-[0.98]"
                             >
-                                <Plus size={14} /> Add site visit
+                                <Plus size={14} /> File site visit
                             </button>
                         )}
                     </div>
@@ -875,6 +1139,23 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
                             {STATUS_OPTIONS.map((s) => (
                                 <option key={s} value={s}>
                                     {STATUS_META[s].label}
+                                </option>
+                            ))}
+                        </select>
+
+                        <select
+                            value={approval}
+                            onChange={(e) => {
+                                setApproval(e.target.value as "all" | SiteVisitApproval);
+                                setPage(1);
+                            }}
+                            aria-label="Filter by approval"
+                            className="h-9 rounded-xl border border-[var(--color-line)] bg-white px-3 text-xs font-semibold text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)]"
+                        >
+                            <option value="all">All approvals</option>
+                            {(Object.keys(APPROVAL_META) as SiteVisitApproval[]).map((a) => (
+                                <option key={a} value={a}>
+                                    {APPROVAL_META[a].label}
                                 </option>
                             ))}
                         </select>
@@ -971,7 +1252,7 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
                             {hasFilters
                                 ? "Try a wider date range or clear the filters."
                                 : canManage
-                                    ? "Log your first company visit with its report and photo evidence."
+                                    ? "File your first company visit. You can add the report and photos once the dean approves it."
                                     : "Visits filed by the coordinators in your course will appear here."}
                         </p>
                         <div className="mt-5 flex gap-2">
@@ -990,7 +1271,7 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
                                         onClick={openCreate}
                                         className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--color-accent-hover)]"
                                     >
-                                        <Plus size={14} /> Add site visit
+                                        <Plus size={14} /> File site visit
                                     </button>
                                 )
                             )}
@@ -1006,77 +1287,96 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
                                     {!canManage && <th className="px-6 py-3">Coordinator</th>}
                                     <th className="px-6 py-3">Purpose</th>
                                     <th className="px-6 py-3">Status</th>
+                                    <th className="px-6 py-3">Approval</th>
                                     <th className="px-6 py-3">Evidence</th>
                                     <th className="px-6 py-3 text-center">Action</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-ink)]">
-                                {rows.map((v) => (
-                                    <tr key={v.id} className="transition hover:bg-slate-50/70">
-                                        <td className="whitespace-nowrap px-6 py-3.5 font-medium">
-                                            {fmtVisitDate(v.visit_date)}
-                                        </td>
-                                        <td className="px-6 py-3.5">
-                                            <p className="text-xs font-semibold text-[var(--color-ink)]">
-                                                {v.company?.name ?? "—"}
-                                            </p>
-                                            {v.school_year && (
-                                                <p className="text-[11px] text-[var(--color-muted)]">
-                                                    S.Y. {v.school_year.name}
-                                                </p>
-                                            )}
-                                        </td>
-                                        {!canManage && (
+                                {rows.map((v) => {
+                                    const approved = isDeanApproved(v);
+                                    return (
+                                        <tr key={v.id} className="transition hover:bg-slate-50/70">
                                             <td className="whitespace-nowrap px-6 py-3.5 font-medium">
-                                                {v.coordinator?.name ?? "—"}
+                                                {fmtVisitDate(v.visit_date)}
                                             </td>
-                                        )}
-                                        <td className="max-w-[220px] truncate px-6 py-3.5 text-[var(--color-muted)]">
-                                            {v.purpose || "—"}
-                                        </td>
-                                        <td className="whitespace-nowrap px-6 py-3.5">
-                                            <StatusBadge status={v.status} />
-                                        </td>
-                                        <td className="whitespace-nowrap px-6 py-3.5 text-[11px]">
-                                            <span className="inline-flex items-center gap-1">
-                                                <Images size={13} className="text-[var(--color-muted)]" />
-                                                {v.images_count ?? 0}
-                                            </span>
-                                        </td>
-                                        <td className="whitespace-nowrap px-6 py-3.5 text-center">
-                                            <div className="inline-flex items-center gap-1">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setViewingId(v.id)}
-                                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs transition hover:bg-slate-100 hover:text-[var(--color-accent)]"
-                                                >
-                                                    <Eye size={13} /> View
-                                                </button>
-                                                {canManage && (
-                                                    <>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openEdit(v)}
-                                                            aria-label="Edit site visit"
-                                                            className="rounded-lg p-1.5 text-[var(--color-muted)] transition hover:bg-slate-100 hover:text-[var(--color-accent)]"
-                                                        >
-                                                            <Pencil size={14} />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDelete(v)}
-                                                            disabled={del.isPending}
-                                                            aria-label="Delete site visit"
-                                                            className="rounded-lg p-1.5 text-red-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                                                        >
-                                                            <Trash2 size={14} />
-                                                        </button>
-                                                    </>
+                                            <td className="px-6 py-3.5">
+                                                <p className="text-xs font-semibold text-[var(--color-ink)]">
+                                                    {v.company?.name ?? "—"}
+                                                </p>
+                                                {v.school_year && (
+                                                    <p className="text-[11px] text-[var(--color-muted)]">
+                                                        S.Y. {v.school_year.name}
+                                                    </p>
                                                 )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
+                                            </td>
+                                            {!canManage && (
+                                                <td className="whitespace-nowrap px-6 py-3.5 font-medium">
+                                                    {v.coordinator?.name ?? "—"}
+                                                </td>
+                                            )}
+                                            <td className="max-w-[220px] truncate px-6 py-3.5 text-[var(--color-muted)]">
+                                                {v.purpose || "—"}
+                                            </td>
+                                            <td className="whitespace-nowrap px-6 py-3.5">
+                                                <StatusBadge status={v.status} />
+                                            </td>
+                                            <td className="whitespace-nowrap px-6 py-3.5">
+                                                <ApprovalBadge status={v.approval_status} />
+                                            </td>
+                                            <td className="whitespace-nowrap px-6 py-3.5 text-[11px]">
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Images size={13} className="text-[var(--color-muted)]" />
+                                                    {v.images_count ?? 0}
+                                                </span>
+                                            </td>
+                                            <td className="whitespace-nowrap px-6 py-3.5 text-center">
+                                                <div className="inline-flex items-center gap-1">
+                                                    {canApprove && v.approval_status === "pending" ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setViewingId(v.id)}
+                                                            className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-amber-600"
+                                                        >
+                                                            <ShieldCheck size={13} /> Review
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setViewingId(v.id)}
+                                                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line)] bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--color-ink)] shadow-2xs transition hover:bg-slate-100 hover:text-[var(--color-accent)]"
+                                                        >
+                                                            <Eye size={13} /> View
+                                                        </button>
+                                                    )}
+                                                    {canManage && (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openEdit(v)}
+                                                                disabled={!approved}
+                                                                aria-label="Edit site visit"
+                                                                title={approved ? "Edit site visit" : AWAITING_APPROVAL}
+                                                                className="rounded-lg p-1.5 text-[var(--color-muted)] transition hover:bg-slate-100 hover:text-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--color-muted)]"
+                                                            >
+                                                                <Pencil size={14} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDelete(v)}
+                                                                disabled={del.isPending}
+                                                                aria-label="Delete site visit"
+                                                                className="rounded-lg p-1.5 text-red-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                                            >
+                                                                <Trash2 size={14} />
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
@@ -1112,6 +1412,7 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
             <SiteVisitDetailsModal
                 visitId={viewingId}
                 onClose={() => setViewingId(null)}
+                canApprove={canApprove}
                 onEdit={
                     canManage
                         ? (id) => {
@@ -1125,6 +1426,15 @@ export default function SiteVisitsTab({ canManage }: { canManage: boolean }) {
 
             {canManage && (
                 <SiteVisitFormModal open={formOpen} visitId={editingId} onClose={() => setFormOpen(false)} />
+            )}
+
+            {canManage && (
+                <DeleteSiteVisitModal
+                    visit={deletingVisit}
+                    isDeleting={del.isPending}
+                    onCancel={() => setDeletingVisit(null)}
+                    onConfirm={confirmDelete}
+                />
             )}
         </>
     );

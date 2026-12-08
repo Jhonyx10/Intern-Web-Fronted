@@ -5,6 +5,9 @@ import { toastMutationError, toastMutationSuccess } from '@/lib/mutationToast'
 
 export type SiteVisitStatus = 'scheduled' | 'completed' | 'cancelled'
 
+/** Dean approval of a filed site visit. New filings start as "pending". */
+export type SiteVisitApproval = 'pending' | 'approved' | 'rejected'
+
 export type SiteVisitImage = {
     id: number
     site_visit_id: number
@@ -24,6 +27,10 @@ export type SiteVisit = {
     course_id: number | null
     visit_date: string // YYYY-MM-DD
     status: SiteVisitStatus
+    approval_status: SiteVisitApproval
+    approved_at?: string | null
+    approval_remarks?: string | null
+    approver?: { id: number; name: string } | null
     purpose: string | null
     report: string | null
     images_count?: number
@@ -33,10 +40,16 @@ export type SiteVisit = {
     images?: SiteVisitImage[]
 }
 
+/** Coordinators can only edit a site visit after the dean approves it. */
+export function isDeanApproved(visit: Pick<SiteVisit, 'approval_status'> | null | undefined) {
+    return visit?.approval_status === 'approved'
+}
+
 export type SiteVisitFilters = {
     page: number
     search?: string
     status?: string
+    approval_status?: string
     date_from?: string
     date_to?: string
 }
@@ -48,17 +61,28 @@ type SiteVisitListResponse = {
         last_page: number
         total: number
     }
-    summary: { total: number; completed: number; scheduled: number; cancelled: number }
+    summary: {
+        total: number
+        completed: number
+        scheduled: number
+        cancelled: number
+        pending_approval: number
+    }
 }
 
 const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '')
 
 // Multipart / delete requests (the shared apiRequest is JSON-oriented)
-async function sendRequest(path: string, method: 'POST' | 'DELETE', token: string, body?: FormData) {
+async function sendRequest(path: string, method: 'POST' | 'DELETE', token: string, body?: FormData | object) {
+    const isJson = body !== undefined && !(body instanceof FormData)
     const res = await fetch(`${API_BASE}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-        body,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            ...(isJson ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
     })
     const json = await res.json().catch(() => null)
 
@@ -145,7 +169,7 @@ export function useSaveSiteVisit() {
         },
         onSuccess: (_data, input) => {
             void queryClient.invalidateQueries({ queryKey: ['site-visits'] })
-            toastMutationSuccess(input.id ? 'Site visit updated' : 'Site visit saved')
+            toastMutationSuccess(input.id ? 'Site visit updated' : 'Site visit filed')
         },
         onError: (error) => toastMutationError(error, 'Failed to save site visit'),
     })
@@ -162,5 +186,30 @@ export function useDeleteSiteVisit() {
             toastMutationSuccess('Site visit deleted')
         },
         onError: (error) => toastMutationError(error, 'Failed to delete site visit'),
+    })
+}
+
+export type SiteVisitReviewInput = {
+    id: number
+    approval_status: 'approved' | 'rejected'
+    remarks?: string
+}
+
+// Dean approves or rejects a filed site visit
+export function useReviewSiteVisit() {
+    const { token } = useAuth()
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: ({ id, approval_status, remarks }: SiteVisitReviewInput) =>
+            sendRequest(`/site-visits/${id}/approval`, 'POST', token!, {
+                approval_status,
+                remarks: remarks?.trim() || null,
+            }),
+        onSuccess: (_data, input) => {
+            void queryClient.invalidateQueries({ queryKey: ['site-visits'] })
+            toastMutationSuccess(input.approval_status === 'approved' ? 'Site visit approved' : 'Site visit rejected')
+        },
+        onError: (error) => toastMutationError(error, 'Failed to review site visit'),
     })
 }

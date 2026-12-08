@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import { CalendarDays, Search, Building2, Loader2, ChevronLeft, ChevronRight, Eye } from 'lucide-react'
-import { useStudents } from '@/lib/queries/students'
+import { useStudents, type FaceStatus } from '@/lib/queries/students'
 import { useCompanies } from '@/lib/queries/companies'
 import { useCourses } from '@/lib/queries/courses'
 import { useSchoolYears, useCurrentSchoolYear } from '@/lib/queries/school-year'
 import { useAuth } from '@/lib/auth'
+import StudentFaceAvatar from '@/components/StudentFaceAvatar'
 import type { Student } from '@/types'
 
 type InternshipStatus = 'pending' | 'ongoing' | 'completed' | 'failed' | 'dropped'
@@ -27,6 +28,8 @@ type StudentListItem = Student & {
     status?: InternshipStatus
     hours_completed?: number
     hours_required?: number
+    face_url?: string | null
+    face_status?: FaceStatus
 }
 
 const STATUS_LABEL: Record<InternshipStatus, string> = {
@@ -426,9 +429,11 @@ const StudentsPage = () => {
                                         className="grid grid-cols-1 gap-3 border-b border-[var(--color-line)] px-4 py-3 text-sm transition-colors last:border-b-0 hover:bg-slate-50 cursor-pointer sm:grid-cols-[1.5fr_1.1fr_1.1fr_1.5fr_0.8fr_0.7fr] sm:items-center"
                                     >
                                         <div className="flex min-w-0 items-center gap-3">
-                                            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--color-accent-soft)] text-[11px] font-semibold text-[var(--color-accent)]">
-                                                {initialsOf(student)}
-                                            </div>
+                                            <StudentFaceAvatar
+                                                url={student.face_url}
+                                                initials={initialsOf(student)}
+                                                status={student.face_status}
+                                            />
                                             <div className="min-w-0">
                                                 <p className="truncate font-medium text-[var(--color-ink)]">{fullNameOf(student)}</p>
                                                 <p className="truncate text-xs text-[var(--color-muted)]">{student.student_number}</p>

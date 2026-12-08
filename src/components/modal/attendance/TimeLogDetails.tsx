@@ -9,8 +9,6 @@ import {
   ImageOff,
   MessageSquare,
   Coffee,
-  ScanFace,
-  ChevronRight,
   ShieldAlert,
   ShieldCheck,
   ShieldX,
@@ -19,8 +17,6 @@ import {
   useTimeLogDetails,
   type TimeLogTaskPhoto,
 } from "@/lib/queries/timelogs";
-import { useAuth } from "@/lib/auth";
-import { FaceVerificationModal } from "@/components/modal/previews/FaceVerificationModal";
 
 // Task photos are served from Laravel's public storage disk
 // (php artisan storage:link), which lives on the API host — not
@@ -278,8 +274,8 @@ const FACE_TONE: Record<
   }
 > = {
   pending: {
-    title: "Face check needs your review",
-    hint: "Compare the punch photos with the enrolled face.",
+    title: "Face check not reviewed",
+    hint: "This face check hasn't been reviewed yet.",
     panel: "bg-amber-50/70 border-amber-200/70",
     iconWrap: "bg-amber-100 text-amber-700",
     icon: <ShieldAlert size={17} />,
@@ -339,74 +335,39 @@ function FaceCheckPanel({
   status,
   method,
   matchScore,
-  canReview,
-  onReview,
 }: {
   status: FaceStatus;
   method: string | null | undefined;
   matchScore: string | number | null | undefined;
-  canReview: boolean;
-  onReview: () => void;
 }) {
   const tone = FACE_TONE[status];
-  const needsReview = status === "pending";
 
   return (
     <div className={`border-t px-5 py-4 ${tone.panel}`}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone.iconWrap}`}>
-            {tone.icon}
-          </span>
-          <div className="min-w-0 space-y-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-[var(--color-ink)]">{tone.title}</p>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone.pill}`}>
-                  {tone.pillLabel}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-[var(--color-muted)]">
-                {tone.hint}
-                {method && (
-                  <>
-                    {" "}
-                    <span className="whitespace-nowrap">· {humanize(method)}</span>
-                  </>
-                )}
-              </p>
-            </div>
-            <MatchMeter raw={matchScore} />
-          </div>
-        </div>
-
-        {canReview &&
-          (needsReview ? (
-            <button
-              type="button"
-              onClick={onReview}
-              className="group relative inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[var(--color-accent)] pl-3.5 pr-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-[var(--color-accent-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 active:translate-y-0"
-            >
-              {/* attention dot */}
-              <span className="absolute -right-1 -top-1 flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-500 ring-2 ring-white" />
+      <div className="flex min-w-0 items-start gap-3">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone.iconWrap}`}>
+          {tone.icon}
+        </span>
+        <div className="min-w-0 space-y-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-[var(--color-ink)]">{tone.title}</p>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone.pill}`}>
+                {tone.pillLabel}
               </span>
-              <ScanFace size={16} />
-              Review face photos
-              <ChevronRight size={15} className="transition group-hover:translate-x-0.5" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onReview}
-              className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--color-line)] bg-white px-3.5 text-sm font-semibold text-[var(--color-ink)] shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
-            >
-              <ScanFace size={16} className="text-[var(--color-muted)]" />
-              View face photos
-              <ChevronRight size={15} className="text-[var(--color-muted)] transition group-hover:translate-x-0.5" />
-            </button>
-          ))}
+            </div>
+            <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+              {tone.hint}
+              {method && (
+                <>
+                  {" "}
+                  <span className="whitespace-nowrap">· {humanize(method)}</span>
+                </>
+              )}
+            </p>
+          </div>
+          <MatchMeter raw={matchScore} />
+        </div>
       </div>
     </div>
   );
@@ -502,28 +463,17 @@ export const TimeLogDetails = ({
     null
   );
 
-  // Only the section's coordinator (and super admins) may see the face photos
-  const { user } = useAuth();
-  const role = (user?.role?.name ?? "").toLowerCase();
-  const canReviewFace = ["coordinator", "super_admin"].includes(role);
-  const [faceOpen, setFaceOpen] = useState(false);
-
-  // Closing the details modal also closes the face modal
-  useEffect(() => {
-    if (!visible) setFaceOpen(false);
-  }, [visible]);
-
-  // Esc: lightbox first, then the modal. The face modal handles its own Esc.
+  // Esc: lightbox first, then the modal.
   useEffect(() => {
     if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (activePhoto) setActivePhoto(null);
-      else if (!faceOpen) onClose();
+      else onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [visible, activePhoto, faceOpen, onClose]);
+  }, [visible, activePhoto, onClose]);
 
   const notes = parseTaskNote(data?.task_note ?? null);
   const photos = data?.task_photos ?? [];
@@ -578,243 +528,230 @@ export const TimeLogDetails = ({
   const faceStatus = normalizeFaceStatus((data as any)?.face_review_status);
 
   return (
-    <>
-      <AnimatePresence>
-        {visible && (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={onClose}
+        >
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-            onClick={onClose}
+            initial={{ opacity: 0, scale: 0.98, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.98, y: 8 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Time log details"
+            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-paper,#FAF9F5)] shadow-2xl"
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.98, y: 8 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Time log details"
-              className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-paper,#FAF9F5)] shadow-2xl"
-            >
-              {/* Header */}
-              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-line)] px-6 py-4">
-                <div className="min-w-0">
-                  <h2
-                    className="truncate text-xl font-semibold text-[var(--color-ink)]"
-                    style={{ fontFamily: '"Source Serif 4", Georgia, serif' }}
+            {/* Header */}
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-line)] px-6 py-4">
+              <div className="min-w-0">
+                <h2
+                  className="truncate text-xl font-semibold text-[var(--color-ink)]"
+                  style={{ fontFamily: '"Source Serif 4", Georgia, serif' }}
+                >
+                  {data?.student?.name ?? "Time log"}
+                </h2>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
+                  <span>{formatDate(data?.time_in ?? null)}</span>
+                  {data?.session_period && (
+                    <PeriodChip value={data.session_period} />
+                  )}
+                </div>
+              </div>
+              <button
+                onClick={onClose}
+                aria-label="Close"
+                className="shrink-0 rounded-md p-1.5 text-[var(--color-muted)] transition hover:bg-slate-100 hover:text-[var(--color-ink)]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {isLoading && (
+                <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+                  <Loader2
+                    size={20}
+                    className="animate-spin text-[var(--color-muted)]"
+                  />
+                  <p className="text-xs text-[var(--color-muted)]">
+                    Loading time log…
+                  </p>
+                </div>
+              )}
+
+              {isError && (
+                <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+                  <AlertCircle size={20} className="text-rose-500" />
+                  <p className="text-xs text-[var(--color-muted)]">
+                    {error instanceof Error
+                      ? error.message
+                      : "Could not load this time log."}
+                  </p>
+                  <button
+                    onClick={() => refetch()}
+                    className="text-xs font-medium text-[var(--color-ink)] underline"
                   >
-                    {data?.student?.name ?? "Time log"}
-                  </h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
-                    <span>{formatDate(data?.time_in ?? null)}</span>
-                    {data?.session_period && (
-                      <PeriodChip value={data.session_period} />
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {data && !isLoading && !isError && (
+                <div className="space-y-4 px-6 py-5">
+                  {/* Day overview + face check */}
+                  <div className="overflow-hidden rounded-lg border border-[var(--color-line)] bg-white/70">
+                    <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:gap-6">
+                      <div className="shrink-0">
+                        <p
+                          className="text-3xl font-semibold leading-none tabular-nums text-[var(--color-ink)]"
+                          style={{
+                            fontFamily: '"Source Serif 4", Georgia, serif',
+                          }}
+                        >
+                          {formatDuration(data.duration_minutes)}
+                        </p>
+                        <p className="mt-1.5 text-xs text-[var(--color-muted)]">
+                          Total time rendered
+                        </p>
+                      </div>
+                      <DayTimeline
+                        segments={segments}
+                        start={data.time_in}
+                        end={data.time_out}
+                        breakMinutes={breakMinutes}
+                      />
+                    </div>
+
+                    <FaceCheckPanel
+                      status={faceStatus}
+                      method={data.verification_method}
+                      matchScore={data.face_match_score}
+                    />
+                  </div>
+
+                  {/* Reason the intern gave for a missed time out */}
+                  {data.correction_reason && (
+                    <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-4 py-3">
+                      <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-sky-700">
+                        <MessageSquare size={12} /> Intern's reason for the
+                        correction
+                      </p>
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--color-ink)]">
+                        {data.correction_reason}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Note that isn't tagged to a session */}
+                  {notes.general && (
+                    <div className="rounded-lg border border-[var(--color-line)] bg-white/70 px-4 py-3">
+                      <p className="mb-1 text-xs font-medium text-[var(--color-muted)]">
+                        Task note
+                      </p>
+                      <p className="max-w-prose text-sm leading-relaxed text-[var(--color-ink)]">
+                        {notes.general}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Sessions */}
+                  <div className="divide-y divide-[var(--color-line)] overflow-hidden rounded-lg border border-[var(--color-line)] bg-white/70">
+                    <SessionBlock
+                      title="Morning"
+                      icon={<Sun size={15} />}
+                      accentClass="bg-amber-100 text-amber-600"
+                      start={data.time_in}
+                      end={morningEnd}
+                      minutes={morningMinutes}
+                      note={notes.morning}
+                      photos={canGroupPhotos ? morningPhotos : null}
+                      onSelectPhoto={setActivePhoto}
+                    />
+
+                    {showAfternoon && (
+                      <SessionBlock
+                        title="Afternoon"
+                        icon={<Sunset size={15} />}
+                        accentClass="bg-orange-100 text-orange-600"
+                        start={data.break_in}
+                        end={data.time_out}
+                        minutes={afternoonMinutes}
+                        note={notes.afternoon}
+                        photos={canGroupPhotos ? afternoonPhotos : null}
+                        onSelectPhoto={setActivePhoto}
+                      />
+                    )}
+
+                    {/* Photos that aren't tagged to a session */}
+                    {!canGroupPhotos && (
+                      <div className="px-5 py-4">
+                        {photos.length === 0 ? (
+                          <p className="flex items-center gap-1.5 text-xs text-[var(--color-muted)]">
+                            <ImageOff size={12} /> No task photos were
+                            submitted for this log
+                          </p>
+                        ) : (
+                          <>
+                            <p className="mb-2 text-xs font-medium text-[var(--color-muted)]">
+                              Task photos ({photos.length})
+                            </p>
+                            <PhotoGrid
+                              photos={photos}
+                              onSelect={setActivePhoto}
+                            />
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
-                <button
-                  onClick={onClose}
-                  aria-label="Close"
-                  className="shrink-0 rounded-md p-1.5 text-[var(--color-muted)] transition hover:bg-slate-100 hover:text-[var(--color-ink)]"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              {/* Body */}
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {isLoading && (
-                  <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-                    <Loader2
-                      size={20}
-                      className="animate-spin text-[var(--color-muted)]"
-                    />
-                    <p className="text-xs text-[var(--color-muted)]">
-                      Loading time log…
-                    </p>
-                  </div>
-                )}
-
-                {isError && (
-                  <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-                    <AlertCircle size={20} className="text-rose-500" />
-                    <p className="text-xs text-[var(--color-muted)]">
-                      {error instanceof Error
-                        ? error.message
-                        : "Could not load this time log."}
-                    </p>
-                    <button
-                      onClick={() => refetch()}
-                      className="text-xs font-medium text-[var(--color-ink)] underline"
-                    >
-                      Try again
-                    </button>
-                  </div>
-                )}
-
-                {data && !isLoading && !isError && (
-                  <div className="space-y-4 px-6 py-5">
-                    {/* Day overview + face check */}
-                    <div className="overflow-hidden rounded-lg border border-[var(--color-line)] bg-white/70">
-                      <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:gap-6">
-                        <div className="shrink-0">
-                          <p
-                            className="text-3xl font-semibold leading-none tabular-nums text-[var(--color-ink)]"
-                            style={{
-                              fontFamily: '"Source Serif 4", Georgia, serif',
-                            }}
-                          >
-                            {formatDuration(data.duration_minutes)}
-                          </p>
-                          <p className="mt-1.5 text-xs text-[var(--color-muted)]">
-                            Total time rendered
-                          </p>
-                        </div>
-                        <DayTimeline
-                          segments={segments}
-                          start={data.time_in}
-                          end={data.time_out}
-                          breakMinutes={breakMinutes}
-                        />
-                      </div>
-
-                      <FaceCheckPanel
-                        status={faceStatus}
-                        method={data.verification_method}
-                        matchScore={data.face_match_score}
-                        canReview={canReviewFace}
-                        onReview={() => setFaceOpen(true)}
-                      />
-                    </div>
-
-                    {/* Reason the intern gave for a missed time out */}
-                    {data.correction_reason && (
-                      <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-4 py-3">
-                        <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-sky-700">
-                          <MessageSquare size={12} /> Intern's reason for the
-                          correction
-                        </p>
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--color-ink)]">
-                          {data.correction_reason}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Note that isn't tagged to a session */}
-                    {notes.general && (
-                      <div className="rounded-lg border border-[var(--color-line)] bg-white/70 px-4 py-3">
-                        <p className="mb-1 text-xs font-medium text-[var(--color-muted)]">
-                          Task note
-                        </p>
-                        <p className="max-w-prose text-sm leading-relaxed text-[var(--color-ink)]">
-                          {notes.general}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Sessions */}
-                    <div className="divide-y divide-[var(--color-line)] overflow-hidden rounded-lg border border-[var(--color-line)] bg-white/70">
-                      <SessionBlock
-                        title="Morning"
-                        icon={<Sun size={15} />}
-                        accentClass="bg-amber-100 text-amber-600"
-                        start={data.time_in}
-                        end={morningEnd}
-                        minutes={morningMinutes}
-                        note={notes.morning}
-                        photos={canGroupPhotos ? morningPhotos : null}
-                        onSelectPhoto={setActivePhoto}
-                      />
-
-                      {showAfternoon && (
-                        <SessionBlock
-                          title="Afternoon"
-                          icon={<Sunset size={15} />}
-                          accentClass="bg-orange-100 text-orange-600"
-                          start={data.break_in}
-                          end={data.time_out}
-                          minutes={afternoonMinutes}
-                          note={notes.afternoon}
-                          photos={canGroupPhotos ? afternoonPhotos : null}
-                          onSelectPhoto={setActivePhoto}
-                        />
-                      )}
-
-                      {/* Photos that aren't tagged to a session */}
-                      {!canGroupPhotos && (
-                        <div className="px-5 py-4">
-                          {photos.length === 0 ? (
-                            <p className="flex items-center gap-1.5 text-xs text-[var(--color-muted)]">
-                              <ImageOff size={12} /> No task photos were
-                              submitted for this log
-                            </p>
-                          ) : (
-                            <>
-                              <p className="mb-2 text-xs font-medium text-[var(--color-muted)]">
-                                Task photos ({photos.length})
-                              </p>
-                              <PhotoGrid
-                                photos={photos}
-                                onSelect={setActivePhoto}
-                              />
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-
-            {/* Photo lightbox */}
-            <AnimatePresence>
-              {activePhoto && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-6"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActivePhoto(null);
-                  }}
-                >
-                  <motion.img
-                    initial={{ scale: 0.96, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.96, opacity: 0 }}
-                    src={photoUrl(activePhoto)}
-                    alt={activePhoto.original_filename}
-                    className="max-h-full max-w-full rounded-md object-contain"
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                  <button
-                    onClick={() => setActivePhoto(null)}
-                    aria-label="Close photo"
-                    className="absolute right-6 top-6 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-                  >
-                    <X size={18} />
-                  </button>
-                </motion.div>
               )}
-            </AnimatePresence>
+            </div>
           </motion.div>
-        )}
-      </AnimatePresence>
 
-      {/* Outside the details backdrop so a click inside it can't close the details modal */}
-      {canReviewFace && (
-        <FaceVerificationModal
-          timeLogId={timeLogId}
-          visible={visible && faceOpen}
-          onClose={() => setFaceOpen(false)}
-        />
+          {/* Photo lightbox */}
+          <AnimatePresence>
+            {activePhoto && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-6"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActivePhoto(null);
+                }}
+              >
+                <motion.img
+                  initial={{ scale: 0.96, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.96, opacity: 0 }}
+                  src={photoUrl(activePhoto)}
+                  alt={activePhoto.original_filename}
+                  className="max-h-full max-w-full rounded-md object-contain"
+                  onClick={(e) => e.stopPropagation()}
+                />
+                <button
+                  onClick={() => setActivePhoto(null)}
+                  aria-label="Close photo"
+                  className="absolute right-6 top-6 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+                >
+                  <X size={18} />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
       )}
-    </>
+    </AnimatePresence>
   );
 };

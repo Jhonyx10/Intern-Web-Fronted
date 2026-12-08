@@ -15,7 +15,9 @@ import { useAuth } from "@/lib/auth";
 import { useReport, useReportOptions, type HteRow, type ReportFilters } from "@/lib/queries/reports";
 import { saveAnnualReport, type AnnualReportRow } from "@/lib/queries/annual-reports";
 import type { ExportTable } from "@/lib/table-export";
-import { buildHtePDF, fmtHteDate } from "@/lib/hte-export";
+import { buildHtePDF, fmtHteDate, loadPdfLogo } from "@/lib/hte-export";
+import { useTheme } from "@/context/ThemeContext";
+import OCCLOGO from "@/assets/OCC logo.webp";
 import { emptySippReport, sippFromOptions, sippHasContent, type SippReportData } from "@/lib/sipp-export";
 import { toast } from "@/components/Toaster";
 import type { PdfResult } from "@/lib/pdf-result";
@@ -338,11 +340,29 @@ function hteTable(rows: HteRow[], subtitle: string): ExportTable {
     };
 }
 
+/** Every saved school year in one CSV: the HTE rows, tagged with their school year and semester. */
+function historyTable(reports: AnnualReportRow[]): ExportTable {
+    return {
+        title: "Annual reports history",
+        subtitle: "All saved school years",
+        headers: ["School year", "Semester", ...hteCols.map((c) => c.header)],
+        rows: reports.flatMap((r) =>
+            r.hte_rows.map((row) => [
+                r.school_year ?? "—",
+                r.semester ?? "—",
+                ...hteCols.map((c) => c.value(row)),
+            ])
+        ),
+        fileName: `Annual_reports_history_${toISODate(new Date())}`,
+    };
+}
+
 /* ─────────────────────────── page ─────────────────────────── */
 
 export default function AnnualReportsPage() {
     const { token, user } = useAuth();
     const { show, modal } = usePdfPreview("Report preview");
+    const { logoUrl: departmentLogoUrl } = useTheme();
     const { data: options } = useReportOptions(token, {});
 
     const isDean = isDeanUser(user, options?.scope_type);
@@ -455,7 +475,18 @@ export default function AnnualReportsPage() {
         return result;
     }
 
-    function printCurrent() {
+    /** School logo (default) and the department logo the dean set for this department */
+    async function loadLogos() {
+        const [school, department] = await Promise.all([
+            loadPdfLogo(OCCLOGO),
+            departmentLogoUrl && departmentLogoUrl !== OCCLOGO
+                ? loadPdfLogo(departmentLogoUrl)
+                : Promise.resolve(null),
+        ]);
+        return { school, department };
+    }
+
+    async function printCurrent() {
         if (isDean) return;
         if (includeCover && !sippHasContent(report)) {
             toast.error("Fill in the SIPP annual report first, or untick the front page option.");
@@ -463,20 +494,63 @@ export default function AnnualReportsPage() {
         }
 
         const cover = includeCover ? report : null;
-        const result = buildHtePDF(hteRows, { academicYear: schoolYear, semester }, undefined, cover);
+        const logos = await loadLogos();
+        const result = buildHtePDF(hteRows, { academicYear: schoolYear, semester }, undefined, cover, logos);
         show(saveOnDownload(result, cover));
     }
 
-    function printSaved(r: AnnualReportRow) {
-        const cover = r.sipp && sippHasContent(r.sipp) ? r.sipp : null;
-        show(
-            buildHtePDF(
-                r.hte_rows,
-                { academicYear: r.school_year ?? "", semester: r.semester ?? "" },
+    async function printSaved(r: AnnualReportRow) {
+        try {
+            const str = (v: unknown) => (typeof v === "string" ? v : "");
+            const raw: any = typeof r.sipp === "string" ? JSON.parse(r.sipp) : r.sipp;
+
+            const sippData: SippReportData | null = raw
+                ? {
+                    ...emptySippReport(),
+                    ...raw,
+                    academicYear: str(r.school_year) || str(raw.academicYear),
+                    semester: str(r.semester) || str(raw.semester),
+                    degreeProgram: str(raw.degreeProgram) || programFromSystem || "",
+                    issues: str(raw.issues),
+                    solutions: str(raw.solutions),
+                    recommendations: str(raw.recommendations),
+                    preparedBy: Array.isArray(raw.preparedBy)
+                        ? raw.preparedBy.map((p: any) => ({ name: str(p?.name), title: str(p?.title) }))
+                        : [],
+                    certifiedBy: {
+                        name: str(raw.certifiedBy?.name),
+                        title: str(raw.certifiedBy?.title),
+                    },
+                }
+                : null;
+
+            const cover = sippData && sippHasContent(sippData) ? sippData : null;
+
+            const parsedRows: any = typeof r.hte_rows === "string" ? JSON.parse(r.hte_rows) : r.hte_rows;
+            const rows = (Array.isArray(parsedRows) ? parsedRows : []).map(
+                (x: any) =>
+                    ({
+                        ...x,
+                        company: str(x.company),
+                        student_name: str(x.student_name),
+                        gender: str(x.gender),
+                    }) as HteRow
+            );
+
+            const logos = await loadLogos();
+            const result = buildHtePDF(
+                rows,
+                { academicYear: str(r.school_year), semester: str(r.semester) },
                 undefined,
-                cover
-            )
-        );
+                cover,
+                logos
+            );
+
+            if (result) show(result);
+        } catch (err) {
+            console.error("Could not build the saved report PDF", err);
+            toast.error("This saved report could not be turned into a PDF.");
+        }
     }
 
     /* ── render ── */
@@ -669,7 +743,17 @@ export default function AnnualReportsPage() {
                                 <span className="text-xs text-[var(--color-muted)]">
                                     Saved {fmtDate(selected.saved_at)}
                                 </span>
-                                <div className="ml-auto flex items-center gap-2">
+                                <div className="ml-auto flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setCsvPreview(historyTable(saved))}
+                                        disabled={!saved.some((r) => r.hte_rows.length > 0)}
+                                        title="Export every saved school year in one file"
+                                        className={outlineBtn}
+                                    >
+                                        <FileSpreadsheet size={13} />
+                                        All years CSV
+                                    </button>
                                     <button
                                         type="button"
                                         onClick={() =>
@@ -681,12 +765,18 @@ export default function AnnualReportsPage() {
                                             )
                                         }
                                         disabled={selected.hte_rows.length === 0}
+                                        title="Export only the selected report"
                                         className={outlineBtn}
                                     >
                                         <FileSpreadsheet size={13} />
                                         CSV
                                     </button>
-                                    <button type="button" onClick={() => printSaved(selected)} className={solidBtn}>
+                                    <button
+                                        type="button"
+                                        onClick={() => printSaved(selected)}
+                                        title="Export only the selected report"
+                                        className={solidBtn}
+                                    >
                                         <FileText size={13} />
                                         PDF
                                     </button>

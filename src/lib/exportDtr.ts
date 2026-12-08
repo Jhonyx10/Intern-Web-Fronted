@@ -253,22 +253,40 @@ function drawCopy(
     doc.setDrawColor(0);
     doc.setLineWidth(0.2);
 
-    // School header: logo on the left, name centered, both above the title
+    // School header: the school name is centered, with the school logo on its left
+    // and the department logo (when there is one) on its right, close to the text.
     if (ctx.branding) {
-        const { logo, schoolName } = ctx.branding;
-        if (logo) {
-            doc.addImage(logo.dataUrl, "PNG", x + 4, 4, logoWidthFor(logo, 8), 8);
-        }
+        const { logo, departmentLogo, schoolName } = ctx.branding;
+        const LOGO_H = 8; // mm
+        const LOGO_Y = 4; // mm
+        const GAP = 4.5; // mm between a logo and the school name
+
+        const schoolW = logo ? logoWidthFor(logo, LOGO_H) : 0;
+        const deptW = departmentLogo ? logoWidthFor(departmentLogo, LOGO_H) : 0;
+        const widest = Math.max(schoolW, deptW);
+
+        let nameW = 0;
         if (schoolName) {
             doc.setFont("helvetica", "bold");
             let size = 8;
             doc.setFontSize(size);
-            // Shrink long names so they don't run into the logo
-            while (size > 5 && doc.getTextWidth(schoolName) > w - (logo ? 30 : 10)) {
+            // Shrink long names so they never run into a logo
+            const room = w - 2 * (widest + GAP + 4);
+            while (size > 5 && doc.getTextWidth(schoolName) > room) {
                 size -= 0.5;
                 doc.setFontSize(size);
             }
             doc.text(schoolName, mid, 8.5, { align: "center" });
+            nameW = doc.getTextWidth(schoolName);
+        }
+
+        if (logo) {
+            const lx = schoolName ? mid - nameW / 2 - GAP - schoolW : x + 4;
+            doc.addImage(logo.dataUrl, "PNG", lx, LOGO_Y, schoolW, LOGO_H);
+        }
+        if (departmentLogo) {
+            const rx = schoolName ? mid + nameW / 2 + GAP : x + w - 4 - deptW;
+            doc.addImage(departmentLogo.dataUrl, "PNG", rx, LOGO_Y, deptW, LOGO_H);
         }
     }
 
@@ -576,12 +594,6 @@ export type DtrTemplateCompany = {
 const templateFileBase = (company: DtrTemplateCompany) =>
     `${company.name.trim().replace(/[^\w-]+/g, "_") || "Company"}_DTR_Template`;
 
-function periodFromDate(d?: string | null): string {
-    const m = d?.match(/^(\d{4})-(\d{2})/);
-    const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
-    return month ? `${month} ${m![1]}` : "";
-}
-
 /** Blank Form 48 PDF, built (not saved) so it can be previewed first. */
 export const buildBlankDTRTemplatePDF = (
     company: DtrTemplateCompany,
@@ -622,34 +634,49 @@ export const exportBlankDTRTemplatePDF = (
     toast.success("DTR template downloaded.");
 };
 
-/** Blank CSV with the same title block and columns as the mobile CSV export. */
+/** Days per weekly template (Monday to Saturday); unused days stay blank. */
+const WEEKLY_TEMPLATE_DAYS = 6;
+
+/**
+ * Blank weekly report CSV, in the layout the attendance import reads as a weekly
+ * report: each day is a Morning row and an Afternoon row with Date, Session,
+ * Time In, Time Out, Accomplishments and Attachments. The accomplishments become
+ * the day's task note; pictures need the file saved as .xlsx.
+ */
 export const exportBlankDTRTemplateCSV = (company: DtrTemplateCompany) => {
     const tIn = scheduleClock12(company.scheduleIn);
     const tOut = scheduleClock12(company.scheduleOut);
     const schedule = tIn && tOut ? `${tIn} - ${tOut}` : "Not set";
 
+    const dayRows: (string | number)[][] = Array.from({ length: WEEKLY_TEMPLATE_DAYS }, () => [
+        ["", "Morning", "", "", "", ""],
+        ["", "Afternoon", "", "", "", ""],
+    ]).flat();
+
     const lines: (string | number)[][] = [
-        ["DAILY TIME RECORD"],
+        ["WEEKLY REPORT"],
         ["Name", ""],
         ["Student Number", ""],
         ["Company", company.name],
         ["Scheduled Time", schedule],
-        ["Period", periodFromDate(company.scheduleStart)],
+        ["Week No.", ""],
         [],
-        // The importer reads past these lines. Don't start one with "Student Number:", "Company:" or
-        // "Period:", or it will be read as the actual value.
+        // The importer reads past these lines. Don't start one with "Student Number:" or
+        // "Company:", or it will be read as the actual value.
         ["HOW TO FILL IN (type in the empty cells; do not rename or move the labels and column titles)"],
         ["1. Student Number - beside the label above, exactly as recorded in the system (e.g. 2024-1-05820)"],
-        ["2. Period - one month and year per file (e.g. November 2026)"],
-        ["3. Times - include AM or PM (e.g. 8:00 AM and 5:00 PM) or use 24-hour time (08:00 and 17:00)"],
-        ["4. Breaks - fill in both Break Out and Break In, or leave both blank"],
-        ["5. Order - Time In, then Break Out, Break In, Time Out, each later than the one before, on the same day"],
-        ["6. Days not worked - leave all the times blank. Each day worked needs both Time In and Time Out"],
-        ["7. Task Note - optional, up to 1000 characters. The Status column is not imported"],
-        ["8. Save as CSV (not .xlsx). Do not add totals or signatures below the table"],
+        ["2. Date - write it on the Morning row of each day (e.g. 09/28/2026); the Afternoon row below it is the same day"],
+        ["3. Times - include AM or PM (e.g. 8:00 AM and 12:00 PM) or use 24-hour time (08:00 and 12:00)"],
+        ["4. Each session needs both Time In and Time Out. The Afternoon must start after the Morning ends"],
+        ["5. Half day - fill in only the Morning or only the Afternoon row"],
+        ["6. Days not worked - leave the whole Morning and Afternoon rows blank"],
+        ["7. Accomplishments - what you did in that session (Morning and Afternoon together up to 1000 characters)"],
+        ["8. Photos - put each picture in the Attachments cell of its row (Insert > Pictures > Place over Cells)"],
+        ["9. Save as Excel Workbook (.xlsx) if you added photos; a CSV cannot keep pictures. Without photos, CSV is fine"],
+        ["10. Do not add totals or signatures below the table"],
         [],
-        ["Day", "Time In", "Break Out", "Break In", "Time Out", "Status", "Task Note"],
-        ...Array.from({ length: 31 }, (_, i) => [i + 1, "", "", "", "", "", ""]),
+        ["Date", "Session", "Time In", "Time Out", "Accomplishments", "Attachments"],
+        ...dayRows,
     ];
 
     // BOM so Excel opens it as UTF-8 (keeps "ñ" and other accents intact)
@@ -658,5 +685,5 @@ export const exportBlankDTRTemplateCSV = (company: DtrTemplateCompany) => {
         "\uFEFF" + lines.map(csvLine).join("\r\n"),
         "text/csv;charset=utf-8;",
     );
-    toast.success("DTR template downloaded.");
+    toast.success("Weekly report template downloaded.");
 };
