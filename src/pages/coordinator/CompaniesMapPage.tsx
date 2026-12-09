@@ -1,7 +1,9 @@
+import { useMemo, useState } from 'react'
 import { useAuth } from '@/lib/auth'
 import { useCompanies } from '@/lib/queries/companies'
-import { useNavigate } from 'react-router-dom'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+
+const PAGE_SIZE = 10
 
 function polygonStatus(company: {
   geofence_enabled: boolean
@@ -21,6 +23,13 @@ function polygonStatus(company: {
 export function CompaniesMapPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const role = user?.role?.name
+  const canReviewRequests = role === 'coordinator'
+  const canAddOrganization = role === 'dean' || role === 'coordinator'
+
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+
   const { data: companies = [], isPending: loading, error: companiesError } = useCompanies()
   const error =
     companiesError instanceof Error
@@ -28,6 +37,24 @@ export function CompaniesMapPage() {
       : companiesError
         ? 'Failed to load companies.'
         : null
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return companies
+    return companies.filter((c) =>
+      [c.name, c.address, c.contact_person, c.contact_email]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q)),
+    )
+  }, [companies, search])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const start = (currentPage - 1) * PAGE_SIZE
+  const pageItems = filtered.slice(start, start + PAGE_SIZE)
+
+  const pageButtonClass =
+    'rounded-md border border-[var(--color-line)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--color-line)] disabled:hover:text-[var(--color-ink)]'
 
   return (
     <section className="space-y-6">
@@ -38,25 +65,43 @@ export function CompaniesMapPage() {
             Host companies available for intern placements.
           </p>
         </div>
-        {user?.role?.name === 'coordinator' && (
-          <button
-            type="button"
-            className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm text-white hover:bg-[var(--color-accent-hover)]"
-            onClick={() => navigate('/companies/map/add')}
-          >
-            Organization requests
-          </button>
-        )}
 
-        {user?.role?.name === 'dean' && (
-          <button
-            type="button"
-            className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm text-white hover:bg-[var(--color-accent-hover)]"
-            onClick={() => navigate('/add/organization')}
-          >
-            Add Organization
-          </button>
+        {(canReviewRequests || canAddOrganization) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {canReviewRequests && (
+              <button
+                type="button"
+                onClick={() => navigate('/companies/map/add')}
+                className="inline-flex items-center rounded-md border border-[var(--color-line)] bg-white px-4 py-2 text-sm font-medium text-[var(--color-ink)] shadow-sm transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:outline-none"
+              >
+                Organization requests
+              </button>
+            )}
+            {canAddOrganization && (
+              <button
+                type="button"
+                onClick={() => navigate('/add/organization')}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[var(--color-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 focus-visible:outline-none"
+              >
+                <span aria-hidden>+</span> Add organization
+              </button>
+            )}
+          </div>
         )}
+      </div>
+
+      <div className="relative max-w-sm">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setPage(1)
+          }}
+          placeholder="Search name, address or contact…"
+          aria-label="Search companies"
+          className="w-full rounded-lg border border-[var(--color-line)] bg-white px-3 py-2 text-sm placeholder-[var(--color-muted)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)] focus:outline-none"
+        />
       </div>
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
@@ -75,14 +120,16 @@ export function CompaniesMapPage() {
               </tr>
             </thead>
             <tbody>
-              {!loading && companies.length === 0 ? (
+              {!loading && pageItems.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-[var(--color-muted)]">
-                    No companies yet.
+                    {search.trim()
+                      ? `No companies match “${search.trim()}”.`
+                      : 'No companies yet.'}
                   </td>
                 </tr>
               ) : null}
-              {companies.map((company) => {
+              {pageItems.map((company) => {
                 const status = polygonStatus(company)
 
                 return (
@@ -99,10 +146,10 @@ export function CompaniesMapPage() {
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${status === 'Polygon set'
-                          ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
-                          : status === 'Disabled'
-                            ? 'bg-slate-100 text-[var(--color-muted)]'
-                            : 'bg-amber-50 text-amber-800'
+                            ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+                            : status === 'Disabled'
+                              ? 'bg-slate-100 text-[var(--color-muted)]'
+                              : 'bg-amber-50 text-amber-800'
                           }`}
                       >
                         {status}
@@ -127,9 +174,6 @@ export function CompaniesMapPage() {
                         >
                           View
                         </Link>
-                        {!company.contact_email && !company.contact_phone ? (
-                          <span className="text-xs text-[var(--color-muted)]">—</span>
-                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -138,6 +182,36 @@ export function CompaniesMapPage() {
             </tbody>
           </table>
         </div>
+
+        {filtered.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-line)] px-4 py-3">
+            <p className="text-xs text-[var(--color-muted)]">
+              Showing {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} of{' '}
+              {filtered.length}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className={pageButtonClass}
+              >
+                Previous
+              </button>
+              <span className="text-xs text-[var(--color-muted)]">
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className={pageButtonClass}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

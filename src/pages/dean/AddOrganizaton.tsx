@@ -13,6 +13,7 @@ import { createCompany } from '@/lib/queries/companies'
 import { useAuth } from '@/lib/auth'
 import { useToast } from '@/components/Toaster'
 import type { GeofencePolygon } from '@/types'
+import { useNavigate } from 'react-router-dom'
 
 export interface BuildingFormInput {
   tempId: string
@@ -40,6 +41,7 @@ export function AddOrganization() {
   const searchContainerRef = useRef<HTMLDivElement>(null)
   const { token } = useAuth()
   const { addToast } = useToast()
+  const navigate = useNavigate()
 
   // Search and location states
   const [searchQuery, setSearchQuery] = useState('')
@@ -104,7 +106,7 @@ export function AddOrganization() {
       const results: MapMarker[] = data.features.map((feature: any) => {
         const [lng, lat] = feature.center
         const placeName = feature.place_name || feature.text
-        
+
         return {
           id: feature.id,
           latitude: lat,
@@ -269,12 +271,12 @@ export function AddOrganization() {
       // Success - show toast and clear form
       addToast('success', 'Organization created successfully!', `${organizationForm.name} has been added to your system.`)
       clearSelection()
-      
+
       console.log('Organization created successfully:', company)
     } catch (err) {
       console.error('Error saving organization:', err)
-      const errorMessage = err instanceof ApiError 
-        ? err.message 
+      const errorMessage = err instanceof ApiError
+        ? err.message
         : 'Failed to create organization. Please try again.'
       addToast('error', 'Creation failed', errorMessage)
     } finally {
@@ -347,6 +349,13 @@ export function AddOrganization() {
             Search for a location, set company & building perimeters, then save.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] bg-white px-3 py-1.5 text-sm font-medium text-[var(--color-ink)] shadow-sm transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:outline-none"
+        >
+          <span aria-hidden>←</span> Back
+        </button>
       </div>
 
       {/* Search Bar with Dropdown */}
@@ -484,11 +493,10 @@ export function AddOrganization() {
                         mapRef.current?.startDrawPolygon()
                       }
                     }}
-                    className={`cursor-pointer rounded-xl border p-3 transition ${
-                      drawingTarget === 'company'
-                        ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]/20'
-                        : 'border-[var(--color-line)] bg-slate-50/80 hover:bg-slate-100/80'
-                    }`}
+                    className={`cursor-pointer rounded-xl border p-3 transition ${drawingTarget === 'company'
+                      ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]/20'
+                      : 'border-[var(--color-line)] bg-slate-50/80 hover:bg-slate-100/80'
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold uppercase text-[var(--color-ink)]">
@@ -537,11 +545,10 @@ export function AddOrganization() {
                                 mapRef.current?.startDrawPolygon()
                               }
                             }}
-                            className={`rounded-xl border p-3 cursor-pointer transition ${
-                              activeBuildingId === b.tempId && drawingTarget === 'building'
-                                ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]/20'
-                                : 'border-[var(--color-line)] bg-slate-50/80 hover:bg-slate-100/80'
-                            }`}
+                            className={`rounded-xl border p-3 cursor-pointer transition ${activeBuildingId === b.tempId && drawingTarget === 'building'
+                              ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]/20'
+                              : 'border-[var(--color-line)] bg-slate-50/80 hover:bg-slate-100/80'
+                              }`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <input
