@@ -40,12 +40,36 @@ import {
     type SiteVisitApproval,
     type SiteVisitStatus,
 } from "@/lib/queries/site-visits";
+import { useGeneralSettings, type GeneralSettings } from "@/lib/queries/generalSettings";
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
-const MAX_IMAGES = 10;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MIME_BY_EXT: Record<string, string> = {
+    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
+};
+
+/** Image limits from the general settings, with fallbacks when they are missing or empty. */
+function imageLimits(rules?: GeneralSettings) {
+    const exts = rules?.allowed_image_types?.length ? rules.allowed_image_types : ["jpg", "jpeg", "png"];
+    const kb = rules?.max_image_size_kb && rules.max_image_size_kb > 0 ? rules.max_image_size_kb : 2048;
+    const max =
+        typeof rules?.max_task_photos_per_log === "number" && rules.max_task_photos_per_log >= 0
+            ? rules.max_task_photos_per_log
+            : 5;
+    let mimes = Array.from(new Set(exts.map((e) => MIME_BY_EXT[e]).filter(Boolean)));
+    if (!mimes.length) mimes = ["image/jpeg", "image/png"];
+
+    return {
+        max,
+        maxBytes: kb * 1024,
+        sizeLabel: kb >= 1024 ? `${Number((kb / 1024).toFixed(1))} MB` : `${kb} KB`,
+        mimes,
+        accept: mimes.join(","),
+        typesLabel: exts.map((e) => e.toUpperCase()).join(", "),
+    };
+}
+// Image limits come from the general settings (see imageLimits above)
+
 
 const STATUS_META: Record<SiteVisitStatus, { label: string; cls: string }> = {
     scheduled: { label: "Scheduled", cls: "bg-sky-50 text-sky-700 ring-sky-600/20" },
@@ -296,8 +320,8 @@ function SiteVisitDetailsModal({
                             {visit.approval_status !== "pending" && (visit.approval_remarks || visit.approver) && (
                                 <div
                                     className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${visit.approval_status === "approved"
-                                            ? "border-emerald-200 bg-emerald-50/60 text-emerald-800"
-                                            : "border-rose-200 bg-rose-50/60 text-rose-800"
+                                        ? "border-emerald-200 bg-emerald-50/60 text-emerald-800"
+                                        : "border-rose-200 bg-rose-50/60 text-rose-800"
                                         }`}
                                 >
                                     {visit.approval_status === "approved" ? (
@@ -580,6 +604,8 @@ function SiteVisitFormModal({
     const { data: companies = [] } = useSiteVisitCompanies(open);
     const { data: detail, isLoading: loadingDetail } = useSiteVisit(open ? visitId : null);
     const save = useSaveSiteVisit();
+    const { data: rules } = useGeneralSettings();
+    const limits = imageLimits(rules);
 
     const [companyId, setCompanyId] = useState("");
     const [visitDate, setVisitDate] = useState(toLocalYmd(new Date()));
@@ -651,12 +677,12 @@ function SiteVisitFormModal({
         let problem: string | null = null;
 
         for (const file of Array.from(list)) {
-            if (!ALLOWED_TYPES.includes(file.type)) {
-                problem = "Only JPG, PNG or WEBP images are allowed.";
-            } else if (file.size > MAX_IMAGE_BYTES) {
-                problem = `"${file.name}" is larger than 5 MB.`;
-            } else if (totalImages + accepted.length >= MAX_IMAGES) {
-                problem = `A site visit can have at most ${MAX_IMAGES} images.`;
+            if (!limits.mimes.includes(file.type)) {
+                problem = `Only ${limits.typesLabel} images are allowed.`;
+            } else if (file.size > limits.maxBytes) {
+                problem = `"${file.name}" is larger than ${limits.sizeLabel}.`;
+            } else if (totalImages + accepted.length >= limits.max) {
+                problem = `A site visit can have at most ${limits.max} images.`;
             } else {
                 accepted.push(file);
             }
@@ -822,7 +848,7 @@ function SiteVisitFormModal({
                                         <div className="mb-1 flex items-center justify-between">
                                             <label className={labelCls + " mb-0"}>Evidence photos</label>
                                             <span className="text-[11px] text-[var(--color-muted)]">
-                                                {totalImages}/{MAX_IMAGES} · JPG, PNG, WEBP · max 5 MB each
+                                                {totalImages}/{limits.max} · {limits.typesLabel} · max {limits.sizeLabel} each
                                             </span>
                                         </div>
 
@@ -864,13 +890,13 @@ function SiteVisitFormModal({
                                                 </div>
                                             ))}
 
-                                            {totalImages < MAX_IMAGES && (
+                                            {totalImages < limits.max && (
                                                 <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[var(--color-line)] text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]">
                                                     <ImagePlus size={20} />
                                                     <span className="text-[11px] font-semibold">Add photos</span>
                                                     <input
                                                         type="file"
-                                                        accept="image/jpeg,image/png,image/webp"
+                                                        accept={limits.accept}
                                                         multiple
                                                         className="sr-only"
                                                         onChange={(e) => {
