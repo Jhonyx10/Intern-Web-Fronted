@@ -131,6 +131,7 @@ export type Program = {
   program_head: User | null
   majors?: Major[]
   sections: Section[]
+  settings?: { logo_url: string | null } | null
 }
 
 export type Major = {

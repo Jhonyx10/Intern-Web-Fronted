@@ -11,6 +11,7 @@ import {
   Layers,
   Building,
   Search,
+  Check,
 } from "lucide-react";
 import { useCreateDocumentRequirement } from "@/lib/queries/documents";
 import { useCourses } from "@/lib/queries/courses";
@@ -20,6 +21,7 @@ import { useTheme } from "@/context/ThemeContext";
 type Recurrence = "none" | "daily" | "weekly";
 type DocumentType = "common" | "departmental";
 type AppliesTo = "" | "male" | "female";
+type FileType = "pdf" | "word" | "csv";
 
 /* ---------- helpers ---------- */
 
@@ -126,8 +128,8 @@ function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={`rounded-lg px-2 py-2 text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--tc)] ${active
-                ? "bg-white shadow-sm"
-                : "text-slate-500 hover:text-slate-700"
+              ? "bg-white shadow-sm"
+              : "text-slate-500 hover:text-slate-700"
               }`}
             style={active ? { color: themeColor } : undefined}
           >
@@ -161,8 +163,8 @@ function TypeCard({
       aria-checked={active}
       onClick={onClick}
       className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--tc)] ${active
-          ? "bg-[var(--color-accent-soft)]"
-          : "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-white"
+        ? "bg-[var(--color-accent-soft)]"
+        : "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-white"
         }`}
       style={active ? { borderColor: themeColor } : undefined}
     >
@@ -179,6 +181,71 @@ function TypeCard({
         </span>
       </span>
     </button>
+  );
+}
+
+const FILE_TYPES: { value: FileType; badge: string; label: string; color: string }[] = [
+  { value: "pdf", badge: "PDF", label: ".PDF", color: "#ff1f57" },
+  { value: "word", badge: "DOC", label: ".DOC, .DOCX", color: "#2b7fff" },
+  { value: "csv", badge: "CSV", label: ".CSV", color: "#009688" },
+];
+
+function FileTypePicker({
+  value,
+  onChange,
+  themeColor,
+}: {
+  value: FileType;
+  onChange: (v: FileType) => void;
+  themeColor: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label="File type" className="grid grid-cols-3 gap-2.5">
+      {FILE_TYPES.map((t) => {
+        const active = t.value === value;
+        return (
+          <button
+            key={t.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(t.value)}
+            className={`relative flex flex-col items-center gap-2 rounded-2xl border px-2 py-3.5 transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--tc)] ${active
+              ? "bg-[var(--color-accent-soft)]"
+              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+              }`}
+            style={active ? { borderColor: themeColor } : undefined}
+          >
+            {active && (
+              <span
+                className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: themeColor }}
+              >
+                <Check size={12} strokeWidth={3} />
+              </span>
+            )}
+
+            {/* Mini document: page, folded corner, text lines, type badge */}
+            <span
+              aria-hidden="true"
+              className="relative block h-12 w-10 rounded-md border border-slate-200 bg-white shadow-sm"
+            >
+              <span className="absolute right-0 top-0 h-3 w-3 rounded-bl-md rounded-tr-md bg-slate-200" />
+              <span className="absolute left-2 top-2.5 h-0.5 w-4 rounded bg-slate-200" />
+              <span className="absolute left-2 top-4 h-0.5 w-6 rounded bg-slate-200" />
+              <span
+                className="absolute inset-x-0 bottom-1.5 rounded py-0.5 text-center text-[9px] font-bold leading-tight text-white"
+                style={{ backgroundColor: t.color }}
+              >
+                {t.badge}
+              </span>
+            </span>
+
+            <span className="text-[12px] font-bold text-slate-800">{t.label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -200,6 +267,7 @@ export function CreateRequirementModal({
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [fileType, setFileType] = useState<FileType>("pdf");
   const [recurrence, setRecurrence] = useState<Recurrence>("none");
   const [documentType, setDocumentType] = useState<DocumentType>("common");
   // Kept separate so switching Common <-> Departmental doesn't wipe the picks
@@ -239,6 +307,7 @@ export function CreateRequirementModal({
   const isDirty =
     !!title ||
     !!description ||
+    fileType !== "pdf" ||
     isRecurring ||
     documentType !== "common" ||
     departmentalIds.size > 0 ||
@@ -248,6 +317,7 @@ export function CreateRequirementModal({
   const reset = useCallback(() => {
     setTitle("");
     setDescription("");
+    setFileType("pdf");
     setRecurrence("none");
     setDocumentType("common");
     setDepartmentalIds(new Set());
@@ -314,6 +384,7 @@ export function CreateRequirementModal({
       await createRequirement.mutateAsync({
         title: title.trim(),
         description: description.trim() || undefined,
+        accepted_file_types: fileType,
         recurrence,
         document_type: documentType,
         applies_to_gender: appliesTo || undefined,
@@ -338,6 +409,7 @@ export function CreateRequirementModal({
         : recurrence === "weekly"
           ? "Weekly"
           : "One-time";
+    const what = { pdf: "PDF", word: "Word", csv: "CSV" }[fileType];
     const where =
       documentType === "common"
         ? allCourseIds.length > 0
@@ -351,8 +423,8 @@ export function CreateRequirementModal({
           ? "male students"
           : "all students";
     const due = !isRecurring && deadline ? `, due ${formatDate(deadline)}` : "";
-    return `${when}, ${where}, ${who}${due}`;
-  }, [recurrence, documentType, allCourseIds.length, departmentalIds.size, appliesTo, isRecurring, deadline]);
+    return `${when}, ${what}, ${where}, ${who}${due}`;
+  }, [recurrence, fileType, documentType, allCourseIds.length, departmentalIds.size, appliesTo, isRecurring, deadline]);
 
   const dur = (s: number) => (reduceMotion ? 0 : s);
 
@@ -446,6 +518,10 @@ export function CreateRequirementModal({
                     placeholder="Add instructions or a template link for interns"
                     className={`${inputClass()} resize-none`}
                   />
+                </Field>
+
+                <Field label="File type" hint="The kind of file interns need to submit.">
+                  <FileTypePicker value={fileType} onChange={setFileType} themeColor={themeColor} />
                 </Field>
               </section>
 

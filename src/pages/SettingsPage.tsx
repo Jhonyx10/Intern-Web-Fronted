@@ -10,18 +10,22 @@ import {
     AlertCircle,
     Loader2,
     Eye,
-    EyeOff
+    EyeOff,
+    SlidersHorizontal
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useSettings, useUpdateProfile, useUpdatePassword, useUpdateDeanSettings, useSendEmailVerification, useVerifyEmail } from '@/lib/queries/settings'
 import { THEME_PRESETS } from '@/context/ThemeContext'
+import { GeneralSettingsPanel } from '@/components/settings/GeneralSettingsPanel'
 import OCCLOGO from '@/assets/OCC logo.webp'
 
 export function SettingsPage() {
     const { user } = useAuth()
     const isDeanOrAdmin = user?.role?.name === 'dean'
+    // Change 'superadmin' if your backend uses a different role name
+    const isSuperAdmin = user?.role?.name === 'super_admin'
 
-    const [activeTab, setActiveTab] = useState<'profile' | 'general'>('profile')
+    const [activeTab, setActiveTab] = useState<'profile' | 'general' | 'system'>('profile')
 
     // Profile state
     const [name, setName] = useState(user?.name || '')
@@ -221,6 +225,21 @@ export function SettingsPage() {
                         <Building2 size={16} /> Department &amp; Theme Settings
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 uppercase">
                             Dean Only
+                        </span>
+                    </button>
+                )}
+
+                {isSuperAdmin && (
+                    <button
+                        onClick={() => setActiveTab('system')}
+                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-bold transition ${activeTab === 'system'
+                            ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
+                            : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+                            }`}
+                    >
+                        <SlidersHorizontal size={16} /> System Settings
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-800 uppercase">
+                            Superadmin Only
                         </span>
                     </button>
                 )}
@@ -647,6 +666,17 @@ export function SettingsPage() {
                             </div>
                         </div>
                     </form>
+                </motion.div>
+            )}
+
+            {/* TAB 3: System Settings (Superadmin only) */}
+            {activeTab === 'system' && isSuperAdmin && (
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2 }}
+                >
+                    <GeneralSettingsPanel />
                 </motion.div>
             )}
         </section>

@@ -83,20 +83,20 @@ const navItems: NavItem[] = [
     roles: ["dean", "super_admin"],
   },
   {
-    to: "/documents",
-    label: "Documents",
-    end: false,
-    icon: FolderCheckIcon,
-    section: 'academic',
-    roles: ["super_admin", "dean", "coordinator"],
-  },
-  {
     to: "/courses",
     label: "Departments",
     end: false,
     icon: CoursesIcon,
     section: 'academic',
     roles: ["super_admin"],
+  },
+  {
+    to: "/documents",
+    label: "Documents",
+    end: false,
+    icon: FolderCheckIcon,
+    section: 'academic',
+    roles: ["super_admin", "dean", "coordinator"],
   },
   {
     to: "/evaluation",

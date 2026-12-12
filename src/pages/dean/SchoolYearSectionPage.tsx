@@ -267,9 +267,11 @@ const SchoolYearCard = ({
 const SchoolYearPage = () => {
   const { token, user } = useAuth();
   const queryClient = useQueryClient();
-  const refreshEvaluationTemplates = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.evaluations.templates() });
-    queryClient.invalidateQueries({ queryKey: queryKeys.evaluations.all });
+  // Courses, sections, requirements and more depend on the active school year,
+  // so drop everything cached instead of listing each query key.
+  const refreshSchoolYearData = () => {
+    queryClient.removeQueries({ type: "inactive" }); // other pages load fresh
+    return queryClient.invalidateQueries(); // what's on screen refetches now
   };
   const navigate = useNavigate();
   // Accept both spellings so it works regardless of what RoleSeeder created.
@@ -326,7 +328,7 @@ const SchoolYearPage = () => {
     mutationFn: (data: SchoolYearPayload) =>
       apiRequest("/school-years", { method: "POST", body: data, token }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.schoolYears.all });
+      refreshSchoolYearData();
       setAddSyOpen(false);
       toastMutationSuccess("School year created");
     },
@@ -337,7 +339,7 @@ const SchoolYearPage = () => {
     mutationFn: ({ id, data }: { id: number; data: SchoolYearPayload }) =>
       apiRequest(`/school-years/${id}`, { method: "PUT", body: data, token }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.schoolYears.all });
+      refreshSchoolYearData();
       setEditSyTarget(null);
       toastMutationSuccess("School year updated");
     },
@@ -371,14 +373,10 @@ const SchoolYearPage = () => {
         } satisfies SchoolYearPayload,
         token,
       }),
-    onSuccess: (_,) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.schoolYears.all });
-      queryClient.invalidateQueries({ queryKey: ["document-requirements"] });
-      queryClient.invalidateQueries({ queryKey: ["course-document-requirements"] });
-      refreshEvaluationTemplates();
+    onSuccess: () => {
+      refreshSchoolYearData();
       setSettingsTarget(null);
-      toastMutationSuccess("Settings Successfully Applied."
-      );
+      toastMutationSuccess("Settings Successfully Applied.");
     },
     onError: (err) =>
       toastMutationError(err, "Failed to update school year status"),

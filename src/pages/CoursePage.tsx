@@ -18,6 +18,7 @@ import {
 import { useMajors, useCreateMajor, useDeleteMajor, useUpdateMajor } from '@/lib/queries/majors'
 import { useAuth } from '@/lib/auth'
 import type { Program, Major } from '@/types'
+import FALLBACK_LOGO from '../assets/fallbackLogo.svg';
 
 // ─── animation variants ───────────────────────────────────────────────────────
 
@@ -458,6 +459,24 @@ function ActiveToggle({
     )
 }
 
+// ─── DepartmentLogo ───────────────────────────────────────────────────────────
+
+function DepartmentLogo({ course }: { course: Program }) {
+    const logoUrl = course.settings?.logo_url
+    // Remember which URL failed, so a newly uploaded logo is still tried
+    const [failedUrl, setFailedUrl] = useState<string | null>(null)
+    const src = logoUrl && logoUrl !== failedUrl ? logoUrl : FALLBACK_LOGO
+
+    return (
+        <img
+            src={src}
+            alt={`${course.name} logo`}
+            onError={() => { if (logoUrl) setFailedUrl(logoUrl) }}
+            className="h-12 w-12 shrink-0 rounded-xl border border-[var(--color-line)] bg-white object-contain"
+        />
+    )
+}
+
 // ─── DepartmentCard ───────────────────────────────────────────────────────────
 
 function DepartmentCard({
@@ -492,26 +511,29 @@ function DepartmentCard({
             className={`overflow-hidden rounded-2xl border border-[var(--color-line)] shadow-sm ${isActive ? 'bg-white' : 'bg-slate-50'
                 }`}
         >
-            {/* Header: title + code + status, Edit / Delete */}
+            {/* Header: logo + title + code + status, Edit / Delete */}
             <div className="flex items-start justify-between gap-3 border-b border-[var(--color-line)] px-5 py-4">
-                <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h3
-                            className={`text-base font-semibold tracking-tight ${isActive ? 'text-[var(--color-ink)]' : 'text-[var(--color-muted)]'
-                                }`}
-                        >
-                            {course.name}
-                        </h3>
-                        <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${isActive
-                                ? 'bg-emerald-50 text-emerald-600'
-                                : 'bg-slate-200 text-[var(--color-muted)]'
-                                }`}
-                        >
-                            {isActive ? 'Active' : 'Inactive'}
-                        </span>
+                <div className="flex min-w-0 items-center gap-3">
+                    <DepartmentLogo course={course} />
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h3
+                                className={`text-base font-semibold tracking-tight ${isActive ? 'text-[var(--color-ink)]' : 'text-[var(--color-muted)]'
+                                    }`}
+                            >
+                                {course.name}
+                            </h3>
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${isActive
+                                    ? 'bg-emerald-50 text-emerald-600'
+                                    : 'bg-slate-200 text-[var(--color-muted)]'
+                                    }`}
+                            >
+                                {isActive ? 'Active' : 'Inactive'}
+                            </span>
+                        </div>
+                        <p className="text-xs text-[var(--color-muted)]">({course.code})</p>
                     </div>
-                    <p className="text-xs text-[var(--color-muted)]">({course.code})</p>
                 </div>
 
                 {canManage && (

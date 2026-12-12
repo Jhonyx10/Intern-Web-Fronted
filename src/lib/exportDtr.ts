@@ -233,7 +233,7 @@ function drawCopy(
         /** Empty string leaves a blank line to write on (templates) */
         studentNumber: string;
         company: string;
-        /** Course and section, e.g. "BSIT · BSIT 4A" */
+        /** Course and section, e.g. "BSIT · BSIT 4A". Printed beside the student number. */
         scope: string;
         /** Empty string leaves "For the month of" blank (templates) */
         monthLabel: string;
@@ -303,21 +303,31 @@ function drawCopy(
     doc.setFontSize(7);
     doc.text("(Name)", mid, 26, { align: "center" });
 
-    // Student number
+    // Student number, with the course / section beside it on the same line
     doc.setFontSize(8);
     doc.text("Student No.", x + 4, 30.8);
     doc.line(x + 22, 31.3, x + w - 4, 31.3);
+
+    let numW = 0;
     if (ctx.studentNumber) {
         doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
         doc.text(ctx.studentNumber, x + 23, 30.4);
+        numW = doc.getTextWidth(ctx.studentNumber);
         doc.setFont("helvetica", "normal");
     }
 
-    // Course / section
     if (ctx.scope) {
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(7.5);
-        doc.text(ctx.scope, mid, 34.4, { align: "center", maxWidth: w - 10 });
+        let size = 7.5;
+        doc.setFontSize(size);
+        // Shrink if it would run into the student number
+        const room = x + w - 5 - (x + 23 + numW + 3);
+        while (size > 5 && doc.getTextWidth(ctx.scope) > room) {
+            size -= 0.5;
+            doc.setFontSize(size);
+        }
+        doc.text(ctx.scope, x + w - 5, 30.4, { align: "right" });
         doc.setFont("helvetica", "normal");
     }
 
@@ -449,6 +459,18 @@ function drawCopy(
     doc.text("In-Charge", x + 20 + (w - 24) / 2, y + 3.5, { align: "center" });
 }
 
+/** Accepts a plain string or a related object ({ code, name, ... }) and returns text. */
+function asText(v: unknown, keys: string[]): string | null {
+    if (typeof v === "string") return v || null;
+    if (v && typeof v === "object") {
+        for (const k of keys) {
+            const val = (v as Record<string, unknown>)[k];
+            if (typeof val === "string" && val) return val;
+        }
+    }
+    return null;
+}
+
 /**
  * Draws one intern's DTR pages (one page per month with logs) into an existing doc.
  * Returns false when the intern has nothing to draw.
@@ -472,9 +494,15 @@ function renderStudentDTR(
 
     // Each intern may be in a different course/section, so prefer their own
     // and fall back to the report's scope (filter or the logged-in user's).
+    // `section` and `course` can be a plain string (bulk endpoint) or an object
+    // (single intern record), so both shapes are read as text.
     const scope = scopeText({
-        course: student.course_code ?? branding?.scope?.course,
-        section: student.section ?? branding?.scope?.section,
+        course:
+            asText(student.course_code, []) ??
+            asText(student.section?.course, ["code", "name"]) ??
+            asText(student.course, ["code", "name"]) ??
+            branding?.scope?.course,
+        section: asText(student.section, ["name"]) ?? branding?.scope?.section,
     });
 
     // Official hours come from the company's first schedule, if there is one
