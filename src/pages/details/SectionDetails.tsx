@@ -107,9 +107,11 @@ export default function SectionDetailsPage() {
                 body: data,
                 token,
             }),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.sections.detail(id!) });
-            queryClient.invalidateQueries({ queryKey: queryKeys.schoolYears.all });
+        onSuccess: async () => {
+            // Sections appear in the course details table, school year lists and the
+            // coordinator's list, so refresh all cached data instead of listing keys.
+            queryClient.removeQueries({ type: 'inactive' }); // other pages load fresh
+            await queryClient.invalidateQueries();           // what's on screen refetches now
             setIsEditOpen(false);
             toastMutationSuccess('Section updated');
         },
