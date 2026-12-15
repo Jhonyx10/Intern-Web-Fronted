@@ -20,7 +20,7 @@ import {
   FileCheck,
   ClipboardCheck,
   Star,
-    Map,
+  Map,
   X,
   ScanFace,
 } from "lucide-react";
