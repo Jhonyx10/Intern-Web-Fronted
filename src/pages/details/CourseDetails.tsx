@@ -150,12 +150,19 @@ export default function CourseDetailsPage({
         body: data,
         token,
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.courses.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.schoolYears.all });
+    onSuccess: async () => {
+      // Sections show up in the course details query (this page), the school
+      // year lists, and the coordinator's own section list. Wait for the
+      // refetch so the new row is on screen when the modal closes.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.courses.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.schoolYears.all }),
+        queryClient.invalidateQueries({ queryKey: ["sections"] }),
+      ]);
       setAddOpen(false);
       toastMutationSuccess("Section added");
     },
+    // The modal stays open on errors (duplicate name, coordinator not yours, ...)
     onError: (err) => toastMutationError(err, "Failed to add section"),
   });
 

@@ -14,6 +14,7 @@ type SectionSnapshot = {
     course_id: number
     course_major_id: number | null
     coordinator_user_id: number | null
+    coordinator_name?: string | null // keeps the current coordinator selectable
 }
 
 export default function EditSectionModal({
@@ -69,6 +70,14 @@ export default function EditSectionModal({
         enabled: Boolean(token) && Boolean(courseId),
     })
 
+    // The section's current coordinator may not be in the list (e.g. created by
+    // someone else). Without this option the select would show "Unassigned" and
+    // saving would silently clear the coordinator.
+    const coordinatorMissing =
+        coordinatorId !== '' &&
+        !coordinatorsLoading &&
+        !coordinators.some((c) => String(c.id) === coordinatorId)
+
     function reset() {
         setName('')
         setCode('')
@@ -78,13 +87,14 @@ export default function EditSectionModal({
     }
 
     function handleClose() {
+        if (isLoading) return // don't drop the form mid-save
         reset()
         onClose()
     }
 
     function submit(e: React.FormEvent) {
         e.preventDefault()
-        if (!name.trim() || !courseId) return
+        if (isLoading || !name.trim() || !courseId) return
         onSave({
             name: name.trim(),
             code: code.trim(),
@@ -214,6 +224,11 @@ export default function EditSectionModal({
                                         <option value="">
                                             {coordinatorsLoading ? 'Loading coordinators…' : 'Unassigned'}
                                         </option>
+                                        {coordinatorMissing && (
+                                            <option value={coordinatorId}>
+                                                {section?.coordinator_name ?? 'Current coordinator'}
+                                            </option>
+                                        )}
                                         {coordinators.map((coordinator) => (
                                             <option key={coordinator.id} value={coordinator.id}>
                                                 {coordinator.name}
