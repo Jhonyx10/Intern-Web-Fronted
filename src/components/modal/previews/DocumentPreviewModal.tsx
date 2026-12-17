@@ -174,12 +174,15 @@ export function DocumentPreviewModal({
   isSubmittingReview?: boolean;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [fileBlob, setFileBlob] = useState<Blob | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { user } = useAuth()
+  const docxRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
+
   // Reset any leftover local UI state every time the modal opens, so a
   // dropdown left open (or a reject modal left mid-flow) from a previous
   // viewing doesn't carry over to the next document.
@@ -197,6 +200,7 @@ export function DocumentPreviewModal({
     setLoading(true);
     setError(null);
     setBlobUrl(null);
+    setFileBlob(null);
 
     (async () => {
       try {
@@ -208,6 +212,7 @@ export function DocumentPreviewModal({
 
         const blob = await response.blob();
         objectUrl = URL.createObjectURL(blob);
+        setFileBlob(blob);
         setBlobUrl(objectUrl);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not load the document.");
@@ -220,6 +225,44 @@ export function DocumentPreviewModal({
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [visible, fetchUrl]);
+
+  // What kind of file is this? Browsers can show PDFs inside an iframe, but not
+  // Word files. The file name is checked too, because a server can report a
+  // .docx as application/zip.
+  const fileKind: "pdf" | "docx" | "other" = (() => {
+    const type = (mimeType || fileBlob?.type || "").toLowerCase();
+    const name = (filename || "").toLowerCase();
+    if (type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
+    if (type.includes("wordprocessingml") || name.endsWith(".docx")) return "docx";
+    return "other"; // old .doc, images, anything else
+  })();
+
+  // Word files are rendered to HTML in the page. The library is loaded only
+  // when a .docx is actually opened, so it doesn't weigh down the main bundle.
+  useEffect(() => {
+    if (!visible || !fileBlob || fileKind !== "docx" || !docxRef.current) return;
+
+    let cancelled = false;
+    const container = docxRef.current;
+    container.innerHTML = "";
+
+    import("docx-preview")
+      .then(({ renderAsync }) =>
+        cancelled
+          ? undefined
+          : renderAsync(fileBlob, container, undefined, {
+            inWrapper: true,
+            breakPages: true,
+          }),
+      )
+      .catch(() =>
+        setError("Could not preview this Word file. Please download it instead."),
+      );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, fileBlob, fileKind]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -235,7 +278,7 @@ export function DocumentPreviewModal({
   const isApproved = normalizedStatus === "approved";
   const isRejected = normalizedStatus === "rejected";
   const isDecided = isApproved || isRejected;
-  const isCoordinator = user?.role?.name === "coordinator" 
+  const isCoordinator = user?.role?.name === "coordinator";
   const canReview = !!(onApprove || onReject);
 
   return (
@@ -395,7 +438,7 @@ export function DocumentPreviewModal({
                 </div>
               )}
 
-              <div className="relative flex-1 bg-slate-50">
+              <div className="relative flex-1 overflow-auto bg-slate-50">
                 {loading && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[var(--color-muted)]">
                     <Loader2 className="animate-spin text-[var(--color-accent)]" size={24} />
@@ -403,13 +446,38 @@ export function DocumentPreviewModal({
                   </div>
                 )}
                 {error && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-6">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
                     <AlertCircle className="text-[var(--color-muted)]" size={28} />
                     <p className="text-sm text-[var(--color-ink)]">{error}</p>
                   </div>
                 )}
-                {blobUrl && !loading && !error && (
+
+                {/* PDF: the browser's built-in viewer */}
+                {blobUrl && !loading && !error && fileKind === "pdf" && (
                   <iframe src={blobUrl} title={title} className="h-full w-full border-0" />
+                )}
+
+                {/* Word (.docx): rendered into this container by docx-preview.
+                    It must exist as soon as the file is ready, so the render effect can find it. */}
+                {fileBlob && !error && fileKind === "docx" && (
+                  <div ref={docxRef} className={`min-h-full p-4 ${loading ? "invisible" : ""}`} />
+                )}
+
+                {/* Anything else (old .doc, etc.): offer a download instead of a blank page */}
+                {blobUrl && !loading && !error && fileKind === "other" && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+                    <AlertCircle className="text-[var(--color-muted)]" size={28} />
+                    <p className="text-sm text-[var(--color-ink)]">
+                      Preview isn't available for this file type.
+                    </p>
+                    <a
+                      href={blobUrl}
+                      download={filename}
+                      className="flex items-center gap-1.5 rounded-lg bg-[var(--color-accent)] px-3 py-2 text-xs font-medium text-white transition hover:bg-[var(--color-accent-hover)]"
+                    >
+                      <Download size={13} /> Download to view
+                    </a>
+                  </div>
                 )}
               </div>
             </motion.div>

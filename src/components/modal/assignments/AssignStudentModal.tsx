@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Search } from 'lucide-react'
 import { backdropVariants, panelVariants } from '../ModalVariant'
-import { useStudents } from '@/lib/queries/students'
+import { useAssignableStudents } from '@/lib/queries/students'
 
 export default function AssignStudentModal({
     open,
@@ -17,11 +17,10 @@ export default function AssignStudentModal({
 }) {
     const [search, setSearch] = useState('')
     const [selectedIds, setSelectedIds] = useState<number[]>([])
-    const { data: studentsData, isLoading: isLoadingStudents } = useStudents(
-        1,
-        { unassigned: true, perPage: 50 },
-        { enabled: open },
-    )
+
+    // The server already returns only students who are ready to be assigned
+    // (active, enrolled, unplaced, all requirements approved), across all pages
+    const { data: assignable, isLoading: isLoadingStudents } = useAssignableStudents(open)
 
     function reset() {
         setSearch('')
@@ -37,9 +36,8 @@ export default function AssignStudentModal({
         onClose()
     }
 
-    const rawStudents = studentsData?.data ?? []
-    const students = rawStudents.filter(s => s.is_ready_for_assignment)
-    const hiddenCount = rawStudents.length - students.length
+    const students = assignable?.data ?? []
+    const hiddenCount = assignable?.meta.hidden_count ?? 0
 
     const filteredStudents = students.filter(student =>
         student.is_active &&

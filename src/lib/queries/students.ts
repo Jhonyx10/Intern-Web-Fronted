@@ -373,3 +373,27 @@ export function useReviewStudentFace() {
     onError: (error) => toastMutationError(error, 'Failed to save review'),
   })
 }
+
+export type AssignableStudent = {
+  id: number
+  student_number: string
+  first_name: string
+  middle_name: string | null
+  last_name: string
+  is_active: boolean
+  section: string | null
+}
+
+export function useAssignableStudents(enabled: boolean) {
+  const { token } = useAuth()
+
+  return useQuery({
+    queryKey: ['students', 'assignable'],
+    queryFn: () =>
+      apiRequest<{ data: AssignableStudent[]; meta: { hidden_count: number } }>(
+        '/assignable-students',
+        { token },
+      ),
+    enabled: Boolean(token) && enabled,
+  })
+}
