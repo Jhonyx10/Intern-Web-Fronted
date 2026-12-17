@@ -26,7 +26,7 @@ const EASE = [0.22, 1, 0.36, 1] as const
 const focusRing =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7A32E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBFAF7]'
 
-const APK_URL = '/app/app/app-release.apk'
+const APK_URL = '/app/app/app-release.apk?v=3'
 
 function jumpTo(id: string) {
     return (e: MouseEvent) => {
