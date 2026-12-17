@@ -368,6 +368,7 @@ export function useReviewStudentFace() {
     },
     onSuccess: (_face, input) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.students.all }) // list + detail
+      void queryClient.invalidateQueries({ queryKey: FACE_ENROLLMENTS_KEY }) // coordinator review queue
       toastMutationSuccess(input.status === 'approved' ? 'Face validated' : 'Face rejected')
     },
     onError: (error) => toastMutationError(error, 'Failed to save review'),
@@ -395,5 +396,83 @@ export function useAssignableStudents(enabled: boolean) {
         { token },
       ),
     enabled: Boolean(token) && enabled,
+  })
+}
+// ── Face enrollments waiting for review (coordinator only) ──
+// Kept out of `queryKeys.students.all` on purpose: useUpdateStudent patches every
+// cached list under that key by student id, and these rows are face profiles.
+export const FACE_ENROLLMENTS_KEY = ['face-enrollments'] as const
+
+export type FaceEnrollmentDuplicate = {
+  student_id: number
+  name: string | null
+  student_number: string | null
+  is_active: boolean | null
+  distance: number | null // face distance, lower means a closer match
+  scope: string | null
+}
+
+export type FaceEnrollment = {
+  id: number // face profile id
+  student: {
+    id: number | null
+    name: string | null
+    student_number: string | null
+    section: string | null
+    section_code: string | null
+    course: string | null
+  }
+  enrolled_at: string | null
+  review_status: string
+  has_photo: boolean
+  photo_url: string | null // signed URL, valid for 30 minutes
+  possible_duplicate: FaceEnrollmentDuplicate | null
+}
+
+export type FaceEnrollmentSummary = {
+  total: number // students who need an approved face
+  approved: number // of those, with an approved face
+  pending: number // of those, waiting for review
+}
+
+export type PaginatedFaceEnrollments = {
+  data: FaceEnrollment[]
+  total: number
+  current_page: number
+  last_page: number
+  summary: FaceEnrollmentSummary
+}
+
+export type FaceEnrollmentFilters = {
+  flagged?: boolean
+  perPage?: number
+}
+
+export async function fetchFaceEnrollments(
+  token: string,
+  page: number = 1,
+  filters?: FaceEnrollmentFilters,
+): Promise<PaginatedFaceEnrollments> {
+  const params = new URLSearchParams({ page: String(page) })
+  if (filters?.flagged) params.set('flagged', '1')
+  if (filters?.perPage != null) params.set('per_page', String(filters.perPage))
+
+  return apiRequest<PaginatedFaceEnrollments>(`/face-enrollments?${params}`, { token })
+}
+
+export function useFaceEnrollments(
+  page: number = 1,
+  filters?: FaceEnrollmentFilters,
+  options?: { enabled?: boolean },
+) {
+  const { token } = useAuth()
+
+  return useQuery({
+    queryKey: [...FACE_ENROLLMENTS_KEY, page, filters ?? {}],
+    queryFn: () => fetchFaceEnrollments(token!, page, filters),
+    enabled: Boolean(token) && (options?.enabled ?? true),
+    placeholderData: keepPreviousData,
+    // Photo links are signed for 30 minutes, so don't serve a very old list
+    staleTime: 10 * 60 * 1000,
   })
 }

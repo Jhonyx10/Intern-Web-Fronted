@@ -45,6 +45,7 @@ import HistoryPage from "./pages/admin/HistoryPage";
 import HistoryDetailsPage from "./pages/details/HistoryDetailsPage";
 import SchoolYearDetailsPage from "./pages/details/SchoolYearDetailsPage";
 import DepartmentDocumentsPage from "./pages/details/DepartmentDocumentsPage";
+import { FaceEnrollmentReviewPage } from "./pages/coordinator/FaceEnrollmentReviewPage";
 import {
   AnnualReportsPage,
   AttendanceReportsPage,
@@ -91,6 +92,7 @@ function AppContent() {
               <Route path="/students" element={<StudentsPage />} />
               <Route path="/students/:id" element={<StudentDetailsPage />} />
               <Route path="/evaluation" element={<EvaluationPage />} />
+              <Route path="/face-enrollments" element={<FaceEnrollmentReviewPage />} />
               <Route
                 path="/evaluation/details/:id"
                 element={<EvaluationTemplateDetails />}

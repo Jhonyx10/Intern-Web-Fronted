@@ -26,6 +26,7 @@ import {
   ScrollText,
   Menu,
   X,
+  ScanFace
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { apiRequest } from '@/lib/api'
@@ -157,6 +158,14 @@ const navItems: NavItem[] = [
     icon: UserIcon,
     section: 'people',
     roles: ["dean", "super_admin", "coordinator"],
+  },
+  {
+    to: "/face-enrollments",
+    label: "Face Enrollments",
+    end: true,
+    icon: ScanFace,
+    section: 'people',
+    roles: ["coordinator"],
   },
   {
     to: "/supervisor/interns",
